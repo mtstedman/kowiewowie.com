@@ -1,0 +1,119 @@
+{
+  "format": "nes-engine-maintenance-history/1",
+  "reason": "Publish NES arcade cartridge castlevania-test",
+  "previous": {
+    "path": "receipts/snes-site-history-20261125215243199.json",
+    "bytes": 1745,
+    "sha256": "c887fa7202537cca2285318fe618551e656377fd44ef8ab97d4398e3e05b267c"
+  },
+  "changes": {
+    "htdocs/games/arcade/catalog.json": {
+      "before": {
+        "bytes": 2751,
+        "sha256": "c23e24947345116b1f8c159e420337c3a8fb54e29405b9e1c2d3d947a56d9b47"
+      },
+      "after": {
+        "bytes": 2916,
+        "sha256": "7126ac51464caf04d68b220fa580413e7eec394d7149296cff619b0be818bae0"
+      },
+      "original": "maintenance/snes-site-originals/20261206034813152/htdocs/games/arcade/catalog.json"
+    },
+    "tests/arcade-runtime-source-pins.json": {
+      "before": {
+        "bytes": 273171,
+        "sha256": "ff8ef042611a794d5440a9c2306fa3b3e7a331ddb66190a294e8f9ca426e9dd0"
+      },
+      "after": {
+        "bytes": 275752,
+        "sha256": "7b26c8d0f3c9d4867032670ddd6da4be5c4befe6dbab9bd24ed5310c14316dc5"
+      },
+      "original": "maintenance/snes-site-originals/20261206034813152/tests/arcade-runtime-source-pins.json"
+    }
+  },
+  "added": {
+    "htdocs/games/castlevania-test/cartridge/bank-0.mjs": {
+      "bytes": 1591194,
+      "sha256": "b12ee9bf3775e1130e5811652e44ac27801a719c29ed9a48d6813f4eca0d8b0e"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-1.mjs": {
+      "bytes": 1470134,
+      "sha256": "bc3fc7561daaad2b1790e1a952fabe33bfb309f5773879af0a868a3488a4c487"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-2.mjs": {
+      "bytes": 1354701,
+      "sha256": "cbd6ddfcd1ebb6f64361e4ec0c26f04262e06467db8fc41157a740e69905387d"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-3.mjs": {
+      "bytes": 1461411,
+      "sha256": "a2ea5673644d03f30e0f797988c66b6ea90e5501ead5ea5317ff1a4b20c643ec"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-4.mjs": {
+      "bytes": 1189966,
+      "sha256": "96c1734bb82b666a065a75cfff1c3b2a074d813536db000c73babae74b03f398"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-5.mjs": {
+      "bytes": 738201,
+      "sha256": "634764e2dfe729475aa3c4da207fff152139682d231d977954f30f8773fa9aa9"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-6.mjs": {
+      "bytes": 1366870,
+      "sha256": "d8832d187742fd0654186547cd066c6a3b97ceba19373f221e8d3906d7db2716"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-7.mjs": {
+      "bytes": 1630230,
+      "sha256": "81edab6b0788b04318c454ea3a080ae09e7ef224215a588c676e1b0c3112d3b4"
+    },
+    "htdocs/games/castlevania-test/cartridge/bank-fixed.mjs": {
+      "bytes": 1630112,
+      "sha256": "bd6cd74f7e528f9eb90234d747b73bea67827db69dd615335e8b71e8f1081c39"
+    },
+    "htdocs/games/castlevania-test/cartridge/cartridge-manifest.json": {
+      "bytes": 2855,
+      "sha256": "8cbfdb3a4a3fe17bcd7fd1e32b79731707faee11535d145abac4dc31ff98704c"
+    },
+    "htdocs/games/castlevania-test/cartridge/cartridge.mjs": {
+      "bytes": 262220,
+      "sha256": "ad424b7d07ee95e789669e0b6e0d57989199442a91f4ec582a8a37f6ff99be8a"
+    },
+    "htdocs/games/castlevania-test/cartridge/data.mjs": {
+      "bytes": 3039,
+      "sha256": "dd1777b8e7aa3c582a93925834021d1c50170a310997f2882ef175802b119903"
+    },
+    "htdocs/games/castlevania-test/cartridge/entry.mjs": {
+      "bytes": 187,
+      "sha256": "eac093b16ee988b22bdbc52b6c95f6e6054c48dc2490b8fe9ea4d78f5b7a7506"
+    },
+    "htdocs/games/castlevania-test/composition-entry.mjs": {
+      "bytes": 323,
+      "sha256": "9b7efa97ecf7dc713d461b621fe71ea749379f0d742ac29d3b9bcc5921c74c13"
+    },
+    "htdocs/games/castlevania-test/composition.json": {
+      "bytes": 7580,
+      "sha256": "cf49b17480e282bb4cfcb5be9be6a47392573dde25998635f33818e1e27f6715"
+    },
+    "htdocs/games/castlevania-test/game-package.json": {
+      "bytes": 10041,
+      "sha256": "0abe4d9b995351a0280238d8ca9ce22edd8802bc2c9e283a7ee0f61a66e28f38"
+    },
+    "htdocs/games/castlevania-test/gamepad.mjs": {
+      "bytes": 56,
+      "sha256": "cf88235e6e68b57e4b09548f01d4378fc40017b719e55f43b0d643937d3ff62c"
+    },
+    "htdocs/games/castlevania-test/host-entry.mjs": {
+      "bytes": 346,
+      "sha256": "818677db1962032d02927956a4d20493d030f9e4c42e9cc7435bd6636cae99ee"
+    },
+    "htdocs/games/castlevania-test/host-runtime.mjs": {
+      "bytes": 188,
+      "sha256": "82e75da81c7bd6e5679f29e72ff6c045835a0449faf19f577f3b61e84a41f40e"
+    },
+    "htdocs/games/castlevania-test/touch-dpad.mjs": {
+      "bytes": 56,
+      "sha256": "07180ddcdbe2669ac63eee64a6d1d8d26a2e92fbd8ae995b850126f5ce71694e"
+    },
+    "htdocs/games/castlevania-test/worker.mjs": {
+      "bytes": 483,
+      "sha256": "66d1bf627497eac596f7df8783639779bb45e680e8c07727ebbfeb21c5ffa4f7"
+    }
+  }
+}
