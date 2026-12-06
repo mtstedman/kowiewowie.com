@@ -8,9 +8,12 @@ export async function verifiedBytes(pin, signal) {
  if(bytes.length!==pin.bytes||sha!==pin.sha256)throw Error('DOS resource integrity mismatch: '+pin.path);
  return bytes;
 }
-export function createDOSAdapter(ctx,config){
+export function createDOSAdapter(ctx,config,touch){
  let root,canvas,assets,audio,gain,session=null,closed=false,ready=false,loading=true,running=false,message='Loading',raf=0,pending=null,nextAudio=0,frames=0,ms=0;
- let pressedPointer=null;
+ let pressedPointer=null,overlay=null,dpad=null,faces=null;
+ const touchHeld=new Map(),touchPointers=new Map(),padButtons=[];
+ // Touch d-pad arms carry the shared controller's direction numbers; the pad maps them to controls.
+ const directions=config.pad?{4:config.pad.up,5:config.pad.down,6:config.pad.left,7:config.pad.right}:{};
  const events=new AbortController(),sources=new Map(),sounds=new Set();
  const notify=()=>ctx.changed();
  const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
@@ -33,14 +36,54 @@ export function createDOSAdapter(ctx,config){
   pressedPointer=null;
   enqueueEvent(0x20000000);
  }
- function releaseAll(){releasePointer();const controls=new Set(sources.values());sources.clear();for(const control of controls)enqueue(control,false);}
+ function releaseAll(){releaseTouch();releasePointer();const controls=new Set(sources.values());sources.clear();for(const control of controls)enqueue(control,false);}
  function input(e){
   if(closed||e.seat!==1||!config.controls[e.control])return false;
   if(!e.pressed){const old=sources.get(e.source);if(!old)return false;sources.delete(e.source);if(![...sources.values()].includes(old))enqueue(old,false);return true;}
   if(!running||!session||sources.has(e.source))return false;
   if(![...sources.values()].includes(e.control)&&!enqueue(e.control,true))return false;sources.set(e.source,e.control);return true;
  }
- function paint(){if(closed)return;raf=requestAnimationFrame(paint);if(!pending)return;
+ // Touch controller: presses go through the host like keyboard input, one source per finger.
+ function touchPress(source,control){
+  if(closed||!control||touchHeld.has(source)||!ctx.canControl()||!ctx.input({control,source:'touch:'+source,pressed:true}))return false;
+  touchHeld.set(source,control);return true;
+ }
+ function touchRelease(source){const control=touchHeld.get(source);if(control===undefined)return;touchHeld.delete(source);ctx.input({control,source:'touch:'+source,pressed:false});}
+ function tap(source,control){if(touchPress(source,control))setTimeout(()=>touchRelease(source),80);}
+ function endTouchPointer(id){const node=touchPointers.get(id);if(!node)return;touchPointers.delete(id);touchRelease('p:'+id);try{if(node.hasPointerCapture(id))node.releasePointerCapture(id);}catch{}}
+ function releaseTouch(){dpad?.clear();faces?.clear();for(const id of Array.from(touchPointers.keys()))endTouchPointer(id);}
+ function renderTouch(){
+  if(!overlay)return;const enabled=running&&ctx.canControl(),active=new Set(sources.values());
+  dpad.render(enabled,n=>active.has(directions[n]));
+  for(const b of padButtons){if(b.disabled!==!enabled)b.disabled=!enabled;const held=String(active.has(b.dataset.control));if(b.getAttribute('aria-pressed')!==held)b.setAttribute('aria-pressed',held);}
+ }
+ // The same controller as the consoles: a sliding d-pad, face buttons a thumb can roll across
+ // (the gap between two presses both) and Select/Start. Labels name what each button does.
+ function buildTouch(){
+  const pad=config.pad,label=id=>config.controls[id]?.label||id;
+  const make=(tag,className,attrs={})=>{const n=document.createElement(tag);if(className)n.className=className;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
+  overlay=make('div','touch-overlay',{role:'group','aria-label':ctx.package.title+' touch controller'});
+  const cross=make('div','touch-dpad',{'data-enabled':'false',role:'group','aria-label':'Slide for directions and diagonals'});
+  for(const [className,n,glyph,slot] of [['dpad-up',4,'▲','up'],['dpad-left',6,'◀','left'],[],['dpad-right',7,'▶','right'],['dpad-down',5,'▼','down']]){
+   if(!className){cross.append(make('span','dpad-center',{'aria-hidden':'true'}));continue;}
+   const b=make('button',className,{type:'button','data-direction':String(n),'aria-label':label(pad[slot])});b.textContent=glyph;b.disabled=true;cross.append(b);
+  }
+  const menu=make('div','touch-menu'),actions=make('div','touch-actions');
+  const key=(slot,parent)=>{if(!pad[slot])return;const b=make('button','',{type:'button','data-slot':slot,'data-control':pad[slot]});b.textContent=label(pad[slot]);b.disabled=true;parent.append(b);padButtons.push(b);};
+  for(const slot of ['select','start'])key(slot,menu);
+  for(const slot of ['y','x','b','a'])key(slot,actions);
+  overlay.append(cross,menu,actions);root.append(overlay);
+  dpad=new touch.TouchDPad(cross,{press:(source,n)=>touchPress(source,directions[n]),release:touchRelease,tap:(source,n)=>tap(source,directions[n]),signal:events.signal});
+  faces=new touch.TouchButtons(actions,{press:touchPress,release:touchRelease,value:b=>b.dataset.control,signal:events.signal});
+  for(const b of padButtons){
+   listen(b,'click',e=>{if(e.detail===0&&!e.pointerType)tap('activation:'+b.dataset.slot,b.dataset.control);});
+   if(!menu.contains(b))continue;
+   listen(b,'pointerdown',e=>{if(e.button!==0)return;e.preventDefault();if(!touchPress('p:'+e.pointerId,b.dataset.control))return;touchPointers.set(e.pointerId,b);try{b.setPointerCapture(e.pointerId);}catch{endTouchPointer(e.pointerId);}});
+   for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(b,type,e=>endTouchPointer(e.pointerId));
+   listen(b,'contextmenu',e=>e.preventDefault());
+  }
+ }
+ function paint(){if(closed)return;raf=requestAnimationFrame(paint);renderTouch();if(!pending)return;
   const m=pending;pending=null;if(canvas.width!==m.w||canvas.height!==m.h){canvas.width=m.w;canvas.height=m.h;}
   const src=new Uint32Array(m.data),img=new ImageData(m.w,m.h),out=new Uint32Array(img.data.buffer);
   for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){const v=src[y*m.pitch/4+x];out[y*m.w+x]=0xff000000|((v>>>16)&255)|(v&0xff00)|((v&255)<<16);}
@@ -76,7 +119,7 @@ export function createDOSAdapter(ctx,config){
   async load(){
    if(!globalThis.crossOriginIsolated||typeof SharedArrayBuffer==='undefined')throw Error('DOS requires cross-origin isolation');
    root=document.createElement('div');root.className='nes-view dos-view';root.tabIndex=0;root.setAttribute('aria-label',ctx.package.title+' controls');
-   const frame=document.createElement('div');frame.className='video-frame';canvas=document.createElement('canvas');canvas.width=320;canvas.height=200;canvas.tabIndex=0;canvas.setAttribute('aria-label','Game video');frame.append(canvas);root.append(frame);
+   const frame=document.createElement('div');frame.className='video-frame';canvas=document.createElement('canvas');canvas.width=320;canvas.height=200;canvas.tabIndex=0;canvas.setAttribute('aria-label','Game video');frame.append(canvas);root.append(frame);if(config.pad&&touch)buildTouch();
    const help=document.createElement('p');help.className='quiet';help.textContent=config.help||'Arrow keys move · Ctrl jumps · Alt uses pogo · Ctrl + Alt fires · Enter confirms · Esc opens the menu';root.append(help);ctx.view.append(root);
    const [data,worker,js,wasm]=await Promise.all([config.data,config.worker,config.js,config.wasm].map(p=>verifiedBytes(p,ctx.signal)));
    if(closed||ctx.signal.aborted)throw Error('Load cancelled');const drive=JSON.parse(new TextDecoder().decode(data));assets={...drive,worker,js,wasm};

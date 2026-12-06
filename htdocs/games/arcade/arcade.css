@@ -215,7 +215,13 @@ body[data-expanded=true] #session-surface video{width:100%;max-height:80svh}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}.cartridge-choice:hover{transform:none}}
 
 /* DOS video dimensions follow the machine instead of a console aspect ratio. */
-.dos-view canvas{aspect-ratio:auto}
+.dos-view canvas{aspect-ratio:auto;object-fit:contain}
+/* DOS touch controller: four labelled face buttons in a 2×2 grid, like the SNES pad. The
+   phone layouts size the screen from --aspect: consoles are 16:15, DOS games 16:10. */
+#player{--aspect:16/15}
+#player:has(.dos-view){--aspect:8/5}
+.dos-view .touch-actions{display:grid;grid-template-columns:repeat(2,var(--face));gap:.6rem}
+.dos-view .touch-actions button{font-size:clamp(.72rem,3.4vw,.85rem);font-weight:800;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}
 
 /* Phone held sideways. While a game is loaded the screen fills the height, the d-pad sits
    on its left and the face buttons on its right (Select/Start below them, SNES L/R above),
@@ -229,7 +235,7 @@ body[data-expanded=true] #session-surface video{width:100%;max-height:80svh}
     "body" outranks the Make it bigger rules, whose button is hidden here. */
  body #player[data-state=playing]{--gap:.75rem;--menu-row:2.75rem;--view-h:calc(100svh - 3.75rem - 2px);
   --w:calc(100vw - max(.5rem,env(safe-area-inset-left)) - max(.5rem,env(safe-area-inset-right)) - 1rem - 2px);
-  --screen-ideal:calc((var(--view-h) - 14px)*16/15 + 14px);
+  --screen-ideal:calc((var(--view-h) - 14px)*var(--aspect) + 14px);
   --side:clamp(7.5rem,calc((var(--w) - var(--screen-ideal))/2 - var(--gap)),12rem);
   --screen-w:min(var(--screen-ideal),calc(var(--w) - 2*var(--side) - 2*var(--gap)));
   max-width:none;margin:.5rem 0 0;padding:.35rem .5rem .5rem;border-radius:.8rem;scroll-margin-top:0;scroll-snap-align:start}
@@ -251,8 +257,8 @@ body[data-expanded=true] #session-surface video{width:100%;max-height:80svh}
  #player[data-state=playing] .nes-view .touch-actions{grid-area:face;justify-self:center}
  #player[data-state=playing] .nes-view .touch-dpad::before,#player[data-state=playing] .nes-view .touch-actions::before{inset:calc(-1*var(--gap))}
  #player[data-state=playing] .nes-view .touch-menu button{justify-self:center;min-width:5.5rem;min-height:0;height:2.4rem;padding:0 .8rem;font-size:.75rem}
- #player[data-state=playing] .nes-view [data-button="2"],#player[data-state=playing] .nes-view [data-snes-button="2"]{grid-area:select}
- #player[data-state=playing] .nes-view [data-button="3"],#player[data-state=playing] .nes-view [data-snes-button="3"]{grid-area:start}
+ #player[data-state=playing] .nes-view :is([data-button="2"],[data-snes-button="2"],[data-slot=select]){grid-area:select}
+ #player[data-state=playing] .nes-view :is([data-button="3"],[data-snes-button="3"],[data-slot=start]){grid-area:start}
  #player[data-state=playing] .nes-view [data-snes-button="10"]{grid-area:l;min-width:7rem}
  #player[data-state=playing] .nes-view [data-snes-button="11"]{grid-area:r;min-width:7rem}
  #player[data-state=playing] .nes-view>[data-save-panel],#player[data-state=playing] .nes-view>.quiet{grid-column:1/-1}
@@ -280,7 +286,7 @@ body[data-expanded=true] #session-surface video{width:100%;max-height:80svh}
  @media(max-width:360px){:is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]>.toolbar button{padding:0 .45rem;font-size:.74rem}}
  :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]>.toolbar :is(#select-game,#reset,#change){display:none}
  :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view:has(>.touch-overlay){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--screen-row) var(--ctl);align-items:center}
- :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view:has(>.touch-overlay)>.video-frame{justify-self:center;width:min(100%,calc((var(--screen-row) - 14px)*16/15 + 14px));max-width:none;margin:0;padding:6px;border-radius:.8rem}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view:has(>.touch-overlay)>.video-frame{justify-self:center;width:min(100%,calc((var(--screen-row) - 14px)*var(--aspect) + 14px));max-width:none;margin:0;padding:6px;border-radius:.8rem}
  :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view:has(>.touch-overlay) canvas{width:100%;height:auto;max-height:none}
  :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view>.touch-overlay{--pad:inherit;--face:inherit;height:var(--ctl);margin:0;padding:.5rem .25rem;align-content:center}
  @media(max-width:600px){

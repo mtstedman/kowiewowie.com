@@ -37,6 +37,22 @@ test('both additions authenticate all assets and declare only supported local ca
  assert.equal(sha(Buffer.from(drive.drive.find(([p])=>p==='KEEN1.EXE')[1],'base64')),'8b3f829f7eeab18a7fbf9d539967e9ae9c856258aa78efc0531fa922df71c4a2');
  assert.equal(sha(read('htdocs/games/donkey-kong-country/source.sfc')),'628147468c3539283197f58f03b94df49758a332831857481ea9cc31645f0527');
 });
+test('DOS packages map the touch controller onto declared controls and real DOS keys',()=>{
+ const standard={up:'up',down:'down',left:'left',right:'right',a:'enter',b:'space',x:'leftalt',y:'leftctrl',select:'esc',start:'enter'};
+ for(const id of ['commander-keen','shadowgate']){
+  const entry=read(`htdocs/games/${id}/host-entry.mjs`).toString(),config=JSON.parse(/^const config=(.+);$/m.exec(entry)[1]),cartridge=json(`htdocs/games/${id}/cartridge.json`);
+  const manifest=json(`htdocs/games/${id}/game-package.json`).manifest,keys=json('htdocs'+config.data.path).keys;
+  assert.deepEqual(Object.keys(config.pad).sort(),Object.keys(standard).sort(),id);
+  assert.deepEqual(manifest.inputs.map(i=>i.id),Object.keys(config.controls),id+': every control is a host input');
+  for(const [slot,control] of Object.entries(config.pad)){
+   assert(config.controls[control],`${id}: ${slot} names a declared control`);assert(config.controls[control].key in keys,`${id}: ${slot} sends a real DOS key`);
+   assert.equal(config.controls[control].key,cartridge.pad?.[slot]?config.controls[cartridge.pad[slot]].key:standard[slot],`${id}: ${slot} follows the cartridge or the standard map`);
+  }
+  assert.equal(new Set(Object.values(config.controls).map(c=>c.key)).size,Object.keys(config.controls).length,id+': no two controls share a key');
+  assert(manifest.files['/games/arcade/nes-touch-dpad.mjs'],id+': the touch controller module is pinned');
+ }
+ assert.deepEqual(json('htdocs/games/commander-keen/cartridge.json').pad,{a:'jump',b:'pogo',x:'enter',y:'space'});
+});
 test('DOS resource verification rejects altered content and incorrect lengths',async t=>{
  const bytes=new TextEncoder().encode('reviewed artifact'),pin={path:'/fixture',bytes:bytes.length,sha256:sha(bytes)};
  t.mock.method(globalThis,'fetch',async()=>new Response(bytes));assert.deepEqual(await verifiedBytes(pin),bytes);

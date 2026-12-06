@@ -117,5 +117,11 @@
       "label": "Help",
       "hint": "F1; help"
     }
+  },
+  "pad": {
+    "a": "jump",
+    "b": "pogo",
+    "x": "enter",
+    "y": "space"
   }
 }

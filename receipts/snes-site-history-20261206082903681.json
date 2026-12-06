@@ -1,0 +1,122 @@
+{
+  "format": "nes-engine-maintenance-history/1",
+  "reason": "Give DOS games the touch controller with a standard key map (d-pad arrows, A Enter, B Space, X Alt, Y Ctrl, Select Esc, Start Enter) that cartridges can override; Commander Keen puts Jump and Pogo on A and B",
+  "previous": {
+    "path": "receipts/snes-site-history-20261206080306156.json",
+    "bytes": 605,
+    "sha256": "9f44e44fd947a4bd50a1dc567f4c9db0722cc10d9ec2715f9e3ea4211a063c3f"
+  },
+  "changes": {
+    "htdocs/games/arcade/catalog.json": {
+      "before": {
+        "bytes": 3216,
+        "sha256": "74f2d2583b2789dd5b7d136576f4a5e00d3b0524201af8bc1575422b84651291"
+      },
+      "after": {
+        "bytes": 3216,
+        "sha256": "b89300afafbff66bf3b239f74db996d530700462adef7f8c220d66fd11de113f"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/htdocs/games/arcade/catalog.json"
+    },
+    "htdocs/games/arcade/dos-adapter.mjs": {
+      "before": {
+        "bytes": 8786,
+        "sha256": "a1d59cddcf93e0958ae9e4bd2b724f9399ad213a056c2c8e23499210b6f9d121"
+      },
+      "after": {
+        "bytes": 12940,
+        "sha256": "47a5ffce21b6d510933e2bb1c5839b67a0dca641684d94bc7c0eac271b2d1782"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/htdocs/games/arcade/dos-adapter.mjs"
+    },
+    "htdocs/games/commander-keen/cartridge.json": {
+      "before": {
+        "bytes": 2555,
+        "sha256": "e699fdddd9ca4cd3ffc6efa4673336ec516a67468594f006889dd98bb03e1e23"
+      },
+      "after": {
+        "bytes": 2640,
+        "sha256": "f2327afe2e534121711f44dd939da63106230bacf6464c39df0127d7d7bd6f54"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/htdocs/games/commander-keen/cartridge.json"
+    },
+    "htdocs/games/commander-keen/game-package.json": {
+      "before": {
+        "bytes": 5686,
+        "sha256": "5b6318272dc6a660e73da650824ac38dba8f3453ba8afec2376a5c2956b53cf4"
+      },
+      "after": {
+        "bytes": 3579,
+        "sha256": "7d526aa452b5113fc490bbca40fda86c8f7b281da143145bc683dcfe8803c07b"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/htdocs/games/commander-keen/game-package.json"
+    },
+    "htdocs/games/commander-keen/host-entry.mjs": {
+      "before": {
+        "bytes": 2492,
+        "sha256": "bcd98224664ca3d5366b35e0c3fcd3c95df169400102979be689ce35a4e71d23"
+      },
+      "after": {
+        "bytes": 2934,
+        "sha256": "498d050e4e699e7c3e6e005b936b8f8752149dbe154f23c8b7e18225aaedef59"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/htdocs/games/commander-keen/host-entry.mjs"
+    },
+    "htdocs/games/shadowgate/game-package.json": {
+      "before": {
+        "bytes": 4600,
+        "sha256": "709357721c069648a911c91ff43557225e6a5edace6d0b1489ae30b122750e58"
+      },
+      "after": {
+        "bytes": 3154,
+        "sha256": "ca2a34c6e659dd34d611efb4a84823a4b1f57ee308576c4392c9bbb9b113cc74"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/htdocs/games/shadowgate/game-package.json"
+    },
+    "htdocs/games/shadowgate/host-entry.mjs": {
+      "before": {
+        "bytes": 1714,
+        "sha256": "3f52a2b075a7177dc97ca6c5495e11a6cc7944503d080608817d3696686ba212"
+      },
+      "after": {
+        "bytes": 2795,
+        "sha256": "df544be81f4c6c8bb9b9a69654e9b7c4b835bf3fca63e150a98a36e1e1bd0a34"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/htdocs/games/shadowgate/host-entry.mjs"
+    },
+    "maintenance/dos-site-packages.mjs": {
+      "before": {
+        "bytes": 4331,
+        "sha256": "629f63764d292228b8e4498bb03a52e0a0fbeb98b35e5360f5c5cfa6afce1918"
+      },
+      "after": {
+        "bytes": 6525,
+        "sha256": "6f96c204752023aeb01748b200bb303abd143742a16db15f6b9a301df51e4978"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/maintenance/dos-site-packages.mjs"
+    },
+    "tests/arcade-additions.test.mjs": {
+      "before": {
+        "bytes": 5117,
+        "sha256": "4d1420d9ca3c7758aedf77efdb2e5f8a595a0e15582fb30474b9e23e888b23ca"
+      },
+      "after": {
+        "bytes": 6674,
+        "sha256": "0a278a827b62e41c4e76a52105784da7f668ae08a16804661c53a591bf90c0a7"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/tests/arcade-additions.test.mjs"
+    },
+    "tests/arcade-touch-layout.browser.mjs": {
+      "before": {
+        "bytes": 4277,
+        "sha256": "13b1398c648c645528c761beacc11bfd820b731cc6c95cb274f37fe883038ae4"
+      },
+      "after": {
+        "bytes": 7253,
+        "sha256": "1a53e8d3c8f9ca85f05fd7baeb4e02c1e954fbd281d7714b14728c54afa1d2db"
+      },
+      "original": "maintenance/snes-site-originals/20261206082903681/tests/arcade-touch-layout.browser.mjs"
+    }
+  },
+  "added": {}
+}
