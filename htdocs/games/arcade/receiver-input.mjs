@@ -1,4 +1,5 @@
 import {receiverModule as streamModule} from './session-bridge.mjs';
+import {TouchDPad} from './nes-touch-dpad.mjs';
 // This controller speaks descriptor IDs and AdapterContext.input only.
 // It owns no game runtime, worker, transport, player seat or wire generation.
 const KEYS=Object.freeze({KeyZ:'a',KeyX:'b',ShiftLeft:'select',ShiftRight:'select',Enter:'start',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'});
@@ -34,7 +35,7 @@ export function mountReceiverInputs(ctx,{getState=()=>null,stream=()=>null}={}){
  directions.className='touch-dpad';actions.className='receiver-actions';pad.append(directions,actions);
  status.className='quiet';root.append(help,pad,status);ctx.controls.append(root);
  const buttons=new Map(),physical=new Map(),events=new AbortController();
- let closed=false,raf=0,screen=null,screenAttrs=null,last=null,padIdentity=null,padIndex=null,padBlocked=true;
+ let closed=false,raf=0,dpad=null,screen=null,screenAttrs=null,last=null,padIdentity=null,padIndex=null,padBlocked=true;
  const stick=[false,false,false,false];
  const readState=()=>{try{return getState();}catch{return null;}};
  const guest=()=>readState()?.role==='guest';
@@ -45,6 +46,7 @@ export function mountReceiverInputs(ctx,{getState=()=>null,stream=()=>null}={}){
  const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
  function sendUp(source,item){if(item.accepted&&!closed&&!ctx.signal.aborted&&guest())ctx.input({control:item.control,source,pressed:false});}
  function up(source){const item=physical.get(source);if(!item)return;physical.delete(source);sendUp(source,item);}
+ function padUp(source){const item=physical.get(source);if(!item)return;physical.delete(source);if(!item.cancelled)sendUp(source,item);}
  function down(source,control,kind){
   if(physical.has(source)||physical.size>=32||!declared.has(control)||!usable())return false;
   const item={control,kind,accepted:false,cancelled:false};physical.set(source,item);
@@ -53,7 +55,7 @@ export function mountReceiverInputs(ctx,{getState=()=>null,stream=()=>null}={}){
  function cancel(send=false){
   padBlocked=true;
   for(const [source,item] of physical){if(!item.cancelled&&send)sendUp(source,item);item.cancelled=true;}
-  render();
+  dpad?.clear();render();
  }
  function focusScreen(e){if(!interactive(e.target))screen?.focus({preventScroll:true});}
  function restoreScreen(){
@@ -68,7 +70,7 @@ export function mountReceiverInputs(ctx,{getState=()=>null,stream=()=>null}={}){
   last=s?{role:s.role,phase:s.phase,epoch:s.epoch}:null;return s;
  }
  function render(){
-  const s=readState(),ready=available(s);root.hidden=s?.role!=='guest';
+  const s=readState(),ready=available(s);root.hidden=s?.role!=='guest';dpad?.render(ready,()=>false);
   for(const [id,b] of buttons){b.disabled=!ready;b.setAttribute('aria-pressed',String(ready&&[...physical.values()].some(v=>v.control===id&&v.accepted&&!v.cancelled)));}
  }
  function clearPad(){for(const [source,item] of [...physical])if(item.kind==='gamepad')up(source);padIdentity=null;padIndex=null;padBlocked=true;stick.fill(false);}
@@ -103,14 +105,21 @@ export function mountReceiverInputs(ctx,{getState=()=>null,stream=()=>null}={}){
  for(const [id,i] of declared){
   const b=doc.createElement('button');b.type='button';b.textContent=i.label;b.dataset.receiverControl=id;b.setAttribute('aria-label',i.label+' shared game control');b.disabled=true;
   if(DIRECTIONS.includes(id)){b.className='dpad-'+id;directions.append(b);}else actions.append(b);buttons.set(id,b);
-  listen(b,'pointerdown',e=>{
+  if(!DIRECTIONS.includes(id))listen(b,'pointerdown',e=>{
    sync();if(e.button!==0||!available(readState())||doc.hidden||!doc.hasFocus())return;
    e.preventDefault();root.focus({preventScroll:true});const source='receiver:p:'+e.pointerId;
    if(down(source,id,'pointer')){const item=physical.get(source);item.node=b;item.pointer=e.pointerId;try{b.setPointerCapture(e.pointerId);}catch{up(source);}}
   });
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(b,type,e=>up('receiver:p:'+e.pointerId));
+  if(!DIRECTIONS.includes(id))for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(b,type,e=>up('receiver:p:'+e.pointerId));
   listen(b,'click',e=>{if(e.detail===0&&!e.pointerType){sync();const source='receiver:activation:'+id;if(down(source,id,'activation'))up(source);else physical.delete(source);}});
  }
+ if(DIRECTIONS.some(id=>declared.has(id))){
+  const center=doc.createElement('span');center.className='dpad-center';center.setAttribute('aria-hidden','true');directions.append(center);
+  directions.dataset.enabled='false';directions.setAttribute('role','group');directions.setAttribute('aria-label','Slide for directions and diagonals');
+  dpad=new TouchDPad(directions,{press:(source,id)=>down('receiver:'+source,id,'pointer'),release:source=>padUp('receiver:'+source),
+   directions:{up:'up',down:'down',left:'left',right:'right'},buttons:[],signal:events.signal,
+   start:()=>{sync();if(!available(readState())||doc.hidden||!doc.hasFocus())return false;root.focus({preventScroll:true});return true;}});
+ }else directions.hidden=true;
  listen(win,'keydown',e=>{
   if(!Object.hasOwn(keys,e.code)||!declared.has(keys[e.code])||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||interactive(e.target))return;
   if(!focused())return;e.preventDefault();sync();if(!usable()||e.repeat)return;down('receiver:k:'+e.code,keys[e.code],'keyboard');

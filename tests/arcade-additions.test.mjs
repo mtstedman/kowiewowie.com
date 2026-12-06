@@ -8,12 +8,22 @@ import {createSharing} from '../htdocs/games/arcade/sharing.mjs';
 import {isolationHeaders} from './arcade-local-server.mjs';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url)),json=p=>JSON.parse(read(p)),sha=b=>createHash('sha256').update(b).digest('hex');
 const rows=json('htdocs/games/arcade/catalog.json');
+// Shared shell modules reviewed and changed after the baseline was captured; every other pin stays frozen.
+const reviewedSinceBaseline=new Set(['/games/arcade/sharing.mjs','/games/arcade/nes-touch-dpad.mjs','/games/arcade/nes-adapter.mjs','/games/arcade/snes-adapter.mjs','/games/arcade/receiver-input.mjs']);
+// A composition records its module graph. Dropping import edges between reviewed modules must
+// reproduce the baseline bytes exactly, so engine and cartridge bindings stay frozen.
+function baselineView(url,bytes){
+ if(!url.endsWith('/composition.json'))return bytes;
+ const text=bytes.toString(),c=JSON.parse(text);
+ for(const from of reviewedSinceBaseline)if(c.moduleGraph?.[from])c.moduleGraph[from]=c.moduleGraph[from].filter(e=>!reviewedSinceBaseline.has(e.target));
+ return Buffer.from(JSON.stringify(c)+(text.endsWith('\n')?'\n':''));
+}
 test('previous games retain their content and capabilities across the reviewed sharing-shell update',async()=>{
  for(const old of json('tests/fixtures/arcade-additions-baseline.json')){
   const row=rows.find(r=>r.id===old.id);assert.equal(row.manifest,old.manifest);
   const p=await verifyPackage(json('htdocs'+row.manifest),row.artifactDigest);
   assert.deepEqual(p.capabilities,old.capabilities);
-  for(const[url,pin]of Object.entries(old.files)){if(url==='/games/arcade/sharing.mjs')continue;assert.deepEqual(p.files[url],pin,url);}
+  for(const[url,pin]of Object.entries(old.files)){if(reviewedSinceBaseline.has(url))continue;if(url.endsWith('/composition.json')){const b=baselineView(url,read('htdocs'+url));assert.deepEqual({bytes:b.length,sha256:sha(b)},pin,url);continue;}assert.deepEqual(p.files[url],pin,url);}
   for(const[url,pin]of Object.entries(p.files)){const b=read('htdocs'+url);assert.equal(b.length,pin.bytes,url);assert.equal(sha(b),pin.sha256,url);}
  }
 });

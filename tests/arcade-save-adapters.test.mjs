@@ -28,6 +28,7 @@ async function harness(platform){
   './snes-runtime.mjs':{createSnesRuntime:()=>runtime},
   './snes-input.mjs':{SNES_BUTTONS:['b','y','select','start','up','down','left','right','a','x','l','r'],SNES_KEYS:{},SnesGamepads:Pads},
   './snes-storage.mjs':{snesSlot:store},
+  './nes-touch-dpad.mjs':{TouchDPad:Pads,TouchButtons:Pads},
  };
  await module.link(async name=>{if(name==='./save-controls.mjs')return new vm.SourceTextModule(fs.readFileSync(new URL('../htdocs/games/arcade/save-controls.mjs',import.meta.url),'utf8'),{context});const exports=dependencies[name];assert(exports,`Unexpected dependency ${name}`);return new vm.SyntheticModule(Object.keys(exports),function(){for(const [key,value]of Object.entries(exports))this.setExport(key,value);},{context});});await module.evaluate();
  const ctx={package:{id:'save-fixture',title:'Save fixture',artifactDigest:'1'.repeat(64),capabilities:{nativePlayers:1}},scope:{defer(){}},signal:new AbortController().signal,view:new Element(),input(){return true;},canControl:()=>control,changed(){}};
