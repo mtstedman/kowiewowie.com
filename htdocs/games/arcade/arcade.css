@@ -216,3 +216,44 @@ body[data-expanded=true] #session-surface video{width:100%;max-height:80svh}
 
 /* DOS video dimensions follow the machine instead of a console aspect ratio. */
 .dos-view canvas{aspect-ratio:auto}
+
+/* Phone held sideways. While a game is loaded the screen fills the height, the d-pad sits
+   on its left and the face buttons on its right (Select/Start below them, SNES L/R above),
+   and the player toolbar is one row above. The cabinet art steps aside so nothing covers
+   the game, and the safe-area insets keep controls clear of a notch. */
+@media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
+ html:has(#player[data-state=playing]:not([hidden])){--rail:0px;--marquee:0px;scroll-padding-top:0;scroll-snap-type:y proximity}
+ html:has(#player[data-state=playing]:not([hidden])) body::before,html:has(#player[data-state=playing]:not([hidden])) body::after{display:none}
+ html:has(#player[data-state=playing]:not([hidden])) main{width:100%;max-width:none;padding-inline:max(.5rem,env(safe-area-inset-left)) max(.5rem,env(safe-area-inset-right))}
+ /* --view-h is the play area under the toolbar; the screen keeps 16:15 unless the controls need the width.
+    "body" outranks the Make it bigger rules, whose button is hidden here. */
+ body #player[data-state=playing]{--gap:.75rem;--menu-row:2.75rem;--view-h:calc(100svh - 3.75rem - 2px);
+  --w:calc(100vw - max(.5rem,env(safe-area-inset-left)) - max(.5rem,env(safe-area-inset-right)) - 1rem - 2px);
+  --screen-ideal:calc((var(--view-h) - 14px)*16/15 + 14px);
+  --side:clamp(7.5rem,calc((var(--w) - var(--screen-ideal))/2 - var(--gap)),12rem);
+  --screen-w:min(var(--screen-ideal),calc(var(--w) - 2*var(--side) - 2*var(--gap)));
+  max-width:none;margin:.5rem 0 0;padding:.35rem .5rem .5rem;border-radius:.8rem;scroll-margin-top:0;scroll-snap-align:start}
+ #player[data-state=playing]>.player-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #player[data-state=playing]>.toolbar{flex-wrap:nowrap;overflow-x:auto;margin:0 0 .4rem;scrollbar-width:none}
+ #player[data-state=playing]>.toolbar button,#player[data-state=playing]>.toolbar #change{min-height:0;height:2.5rem;padding:0 .75rem;font-size:.8rem}
+ #player[data-state=playing]>.toolbar #change{position:static;order:-1;flex:0 0 auto;border-radius:.55rem}
+ #player[data-state=playing]>.toolbar #bigger{display:none}
+ #player[data-state=playing] .nes-view{--top:0px;--mid:calc(var(--view-h) - var(--top) - var(--menu-row))}
+ #player[data-state=playing] .snes-view{--top:var(--menu-row)}
+ #player[data-state=playing] .nes-view:has(>.touch-overlay){display:grid;grid-template-columns:var(--side) var(--screen-w) var(--side);grid-template-rows:var(--top) var(--mid) var(--menu-row);grid-template-areas:"l screen r" "dpad screen face" "select screen start";column-gap:var(--gap);justify-content:center;align-items:center}
+ #player[data-state=playing] .nes-view:has(>.touch-overlay)>.video-frame{grid-area:screen;width:var(--screen-w);max-width:none;height:var(--view-h);margin:0;padding:6px;border-radius:.7rem}
+ #player[data-state=playing] .nes-view:has(>.touch-overlay) canvas{width:100%;height:auto;max-height:100%}
+ #player[data-state=playing] .nes-view>.touch-overlay{display:contents;--pad:min(11.25rem,var(--side),calc(var(--mid) - 1.2rem));--face:min(4.25rem,calc((var(--side) - .7rem)/2),calc((var(--mid) - 1.6rem)/2))}
+ #player[data-state=playing] .nes-view .touch-menu{display:contents}
+ #player[data-touch=off] .nes-view>.touch-overlay{display:none}
+ @media(any-pointer:fine){#player[data-touch=auto] .nes-view>.touch-overlay{display:none}}
+ #player[data-state=playing] .nes-view .touch-dpad{grid-area:dpad;justify-self:center}
+ #player[data-state=playing] .nes-view .touch-actions{grid-area:face;justify-self:center}
+ #player[data-state=playing] .nes-view .touch-dpad::before,#player[data-state=playing] .nes-view .touch-actions::before{inset:calc(-1*var(--gap))}
+ #player[data-state=playing] .nes-view .touch-menu button{justify-self:center;min-width:5.5rem;min-height:0;height:2.4rem;padding:0 .8rem;font-size:.75rem}
+ #player[data-state=playing] .nes-view [data-button="2"],#player[data-state=playing] .nes-view [data-snes-button="2"]{grid-area:select}
+ #player[data-state=playing] .nes-view [data-button="3"],#player[data-state=playing] .nes-view [data-snes-button="3"]{grid-area:start}
+ #player[data-state=playing] .nes-view [data-snes-button="10"]{grid-area:l;min-width:7rem}
+ #player[data-state=playing] .nes-view [data-snes-button="11"]{grid-area:r;min-width:7rem}
+ #player[data-state=playing] .nes-view>[data-save-panel],#player[data-state=playing] .nes-view>.quiet{grid-column:1/-1}
+}
