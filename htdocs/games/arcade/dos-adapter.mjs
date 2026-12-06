@@ -10,20 +10,30 @@ export async function verifiedBytes(pin, signal) {
 }
 export function createDOSAdapter(ctx,config){
  let root,canvas,assets,audio,gain,session=null,closed=false,ready=false,loading=true,running=false,message='Loading',raf=0,pending=null,nextAudio=0,frames=0,ms=0;
+ let pressedPointer=null;
  const events=new AbortController(),sources=new Map(),sounds=new Set();
  const notify=()=>ctx.changed();
  const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
  const signal=(s,state)=>{Atomics.store(s.ctl,2,state);Atomics.add(s.ctl,4,1);Atomics.notify(s.ctl,4);};
  function clearAudio(){for(const node of sounds){try{node.stop();}catch{}node.disconnect();}sounds.clear();nextAudio=0;}
- function stop(){if(session){signal(session,2);session.worker.terminate();URL.revokeObjectURL(session.url);session=null;}sources.clear();pending=null;running=false;loading=false;clearAudio();}
+ function stop(){pressedPointer=null;if(session){signal(session,2);session.worker.terminate();URL.revokeObjectURL(session.url);session=null;}sources.clear();pending=null;running=false;loading=false;clearAudio();}
  function fault(error){stop();message=String(error.message||error);ready=false;notify();}
  function enqueue(control,pressed){
   if(!session)return false;const key=assets.keys[config.controls[control]?.key];if(key===undefined)return false;
-  const c=session.ctl,head=Atomics.load(c,0),tail=Atomics.load(c,1);
-  if(((head-tail)|0)>=256){fault(Error('Keyboard queue overflow; reset the game to continue.'));return false;}
-  Atomics.store(c,16+(head&255),key*2+(pressed?1:0));Atomics.store(c,0,(head+1)|0);return true;
+  return enqueueEvent(key*2+(pressed?1:0));
  }
- function releaseAll(){const controls=new Set(sources.values());sources.clear();for(const control of controls)enqueue(control,false);}
+ function enqueueEvent(value){
+  if(!session)return false;
+  const c=session.ctl,head=Atomics.load(c,0),tail=Atomics.load(c,1);
+  if(((head-tail)|0)>=256){fault(Error('Input queue overflow; reset the game to continue.'));return false;}
+  Atomics.store(c,16+(head&255),value);Atomics.store(c,0,(head+1)|0);return true;
+ }
+ function releasePointer(){
+  if(pressedPointer===null)return;
+  pressedPointer=null;
+  enqueueEvent(0x20000000);
+ }
+ function releaseAll(){releasePointer();const controls=new Set(sources.values());sources.clear();for(const control of controls)enqueue(control,false);}
  function input(e){
   if(closed||e.seat!==1||!config.controls[e.control])return false;
   if(!e.pressed){const old=sources.get(e.source);if(!old)return false;sources.delete(e.source);if(![...sources.values()].includes(old))enqueue(old,false);return true;}
@@ -67,10 +77,36 @@ export function createDOSAdapter(ctx,config){
    if(!globalThis.crossOriginIsolated||typeof SharedArrayBuffer==='undefined')throw Error('DOS requires cross-origin isolation');
    root=document.createElement('div');root.className='nes-view dos-view';root.tabIndex=0;root.setAttribute('aria-label',ctx.package.title+' controls');
    const frame=document.createElement('div');frame.className='video-frame';canvas=document.createElement('canvas');canvas.width=320;canvas.height=200;canvas.tabIndex=0;canvas.setAttribute('aria-label','Game video');frame.append(canvas);root.append(frame);
-   const help=document.createElement('p');help.className='quiet';help.textContent='Arrow keys move · Ctrl jumps · Alt uses pogo · Ctrl + Alt fires · Enter confirms · Esc opens the menu';root.append(help);ctx.view.append(root);
+   const help=document.createElement('p');help.className='quiet';help.textContent=config.help||'Arrow keys move · Ctrl jumps · Alt uses pogo · Ctrl + Alt fires · Enter confirms · Esc opens the menu';root.append(help);ctx.view.append(root);
    const [data,worker,js,wasm]=await Promise.all([config.data,config.worker,config.js,config.wasm].map(p=>verifiedBytes(p,ctx.signal)));
    if(closed||ctx.signal.aborted)throw Error('Load cancelled');const drive=JSON.parse(new TextDecoder().decode(data));assets={...drive,worker,js,wasm};
    listen(canvas,'pointerdown',()=>canvas.focus());
+   if(config.pointer){
+    canvas.style.touchAction='none';
+    function movePointer(e){
+     const bounds=canvas.getBoundingClientRect();
+     const scale=f=>Math.round(Math.max(0,Math.min(1,f))*4095);
+     const x=scale((e.clientX-bounds.left)/bounds.width);
+     const y=scale((e.clientY-bounds.top)/bounds.height);
+     enqueueEvent(0x10000000|(x<<12)|y);
+    }
+    listen(canvas,'pointermove',e=>{
+     if(e.isPrimary&&running&&ctx.canControl())movePointer(e);
+    });
+    listen(canvas,'pointerdown',e=>{
+     if(!e.isPrimary||e.button!==0||!running||!ctx.canControl())return;
+     movePointer(e);
+     pressedPointer=e.pointerId;
+     canvas.setPointerCapture(e.pointerId);
+     enqueueEvent(0x20000001);
+    });
+    listen(canvas,'pointerup',e=>{
+     if(e.pointerId===pressedPointer){movePointer(e);releasePointer();}
+    });
+    for(const type of ['pointercancel','lostpointercapture'])listen(canvas,type,e=>{
+     if(e.pointerId===pressedPointer)releasePointer();
+    });
+   }
    const keyControl=code=>Object.entries(config.controls).find(([,c])=>c.codes.includes(code))?.[0];
    listen(window,'keydown',e=>{const control=keyControl(e.code);if(!control||!root.contains(document.activeElement)||e.isComposing||e.metaKey)return;e.preventDefault();if(!e.repeat&&ctx.canControl())ctx.input({control,source:'keyboard:'+e.code,pressed:true});});
    listen(window,'keyup',e=>{const control=keyControl(e.code);if(control)ctx.input({control,source:'keyboard:'+e.code,pressed:false});});

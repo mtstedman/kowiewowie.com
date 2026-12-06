@@ -1,0 +1,1 @@
+Shadowgate was developed by ICOM Simulations and published by Mindscape. This package runs the DOS game executable and data from the supplied Shadowgate archive. The DOSBox runtime license and corresponding source are available in /games/engines/dos/.

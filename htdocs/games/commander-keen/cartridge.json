@@ -15,7 +15,7 @@
   },
   "wasm": {
     "path": "/games/engines/dos/posse-dosbox.wasm",
-    "sha256": "5b6b2168141a96a790095b79b5830f9a4aadae03578f9ea2ef2a99c9b9fe04b6"
+    "sha256": "78a72028377b1a239639e4738afcbec930833d530cc850e34d45abdd80bd4bbc"
   },
   "controls": {
     "up": {

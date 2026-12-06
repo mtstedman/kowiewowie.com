@@ -1,0 +1,32 @@
+{
+  "format": "dos-cartridge/1",
+  "id": "shadowgate",
+  "title": "Shadowgate",
+  "publisher": "Mindscape",
+  "year": "1988",
+  "evidence": "Posse DOS archive inspection and native startup. Browser play verified through the entrance, examining the door and opening it.",
+  "data": {
+    "path": "/games/shadowgate/drive.json",
+    "sha256": "58fbf4b4acafb672456659da52e06bc3015def4884a3d8c7df82a2601de8b229"
+  },
+  "js": {
+    "path": "/games/engines/dos/posse-dosbox.js",
+    "sha256": "8673dc4bb5be8a14672f59c6fa06b9cab414a459166a3e6e2640b0dc4ee7dda9"
+  },
+  "wasm": {
+    "path": "/games/engines/dos/posse-dosbox.wasm",
+    "sha256": "78a72028377b1a239639e4738afcbec930833d530cc850e34d45abdd80bd4bbc"
+  },
+  "controls": {
+    "space": {
+      "key": "space",
+      "codes": [
+        "Space"
+      ],
+      "label": "Continue",
+      "hint": "Space dismisses the title"
+    }
+  },
+  "help": "Press Space at the title. Click or tap Click to Continue to read the introduction, then choose a command and an object.",
+  "pointer": true
+}

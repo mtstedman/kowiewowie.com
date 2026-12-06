@@ -1,0 +1,139 @@
+{
+  "format": "nes-engine-maintenance-history/1",
+  "reason": "Add Shadowgate DOS and pointer input to the shared DOS arcade runtime.",
+  "previous": {
+    "path": "receipts/snes-site-history-20261206060926590.json",
+    "bytes": 5803,
+    "sha256": "bcd5fb6a20689256112712ef9faa0da5d56c088b5ce1429a57230ba36319e83f"
+  },
+  "changes": {
+    "htdocs/games/arcade/catalog.json": {
+      "before": {
+        "bytes": 3063,
+        "sha256": "47605df92cfe292311a235378400c3b112099e4c41cef310c677ec4309736129"
+      },
+      "after": {
+        "bytes": 3216,
+        "sha256": "56c42096af7c9f501c16079ceb253c426a6a9ec477669cc3417f25cf22f10e7a"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/arcade/catalog.json"
+    },
+    "htdocs/games/arcade/dos-adapter.mjs": {
+      "before": {
+        "bytes": 7516,
+        "sha256": "1581bbe18b720e2c3a8ce72d58ffb9297381bbf70a656bea000e82cd0718179f"
+      },
+      "after": {
+        "bytes": 8786,
+        "sha256": "a1d59cddcf93e0958ae9e4bd2b724f9399ad213a056c2c8e23499210b6f9d121"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/arcade/dos-adapter.mjs"
+    },
+    "htdocs/games/commander-keen/cartridge.json": {
+      "before": {
+        "bytes": 2555,
+        "sha256": "e18c3b517b1e6271249d1774117181df1fe3b025d3f11d552611078426031062"
+      },
+      "after": {
+        "bytes": 2555,
+        "sha256": "e699fdddd9ca4cd3ffc6efa4673336ec516a67468594f006889dd98bb03e1e23"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/commander-keen/cartridge.json"
+    },
+    "htdocs/games/commander-keen/game-package.json": {
+      "before": {
+        "bytes": 5686,
+        "sha256": "250145587fe83daa84503966c12fb8803797df0b4b33d1cf515bc532c9f84e7e"
+      },
+      "after": {
+        "bytes": 3452,
+        "sha256": "a305de439cb9adf65fd68a83d49ac40d031cb707b525f3153bc4b825376518a7"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/commander-keen/game-package.json"
+    },
+    "htdocs/games/commander-keen/host-entry.mjs": {
+      "before": {
+        "bytes": 2492,
+        "sha256": "5d15a6c819e327dc2497c9116a8e7ee2b950c818a367ae34e461b121d6b3ed34"
+      },
+      "after": {
+        "bytes": 2492,
+        "sha256": "bcd98224664ca3d5366b35e0c3fcd3c95df169400102979be689ce35a4e71d23"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/commander-keen/host-entry.mjs"
+    },
+    "htdocs/games/engines/dos/NOTICE": {
+      "before": {
+        "bytes": 436,
+        "sha256": "0e225667da16b39a79f34017f558905088ab5f38c43282891e02d824fd1c22b2"
+      },
+      "after": {
+        "bytes": 461,
+        "sha256": "d163497be2ed1b08b3f43e29466d92f43d6015e360eefeb2d8badd1bcf0529f8"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/engines/dos/NOTICE"
+    },
+    "htdocs/games/engines/dos/build-manifest.json": {
+      "before": {
+        "bytes": 6297,
+        "sha256": "fdc95e8e3659a8c290ef31b29c82238faf45f1f76f25e659235d70ea9f42cacb"
+      },
+      "after": {
+        "bytes": 6299,
+        "sha256": "3fb0d7dce33e93c490b3d686e8889d575d67faa98f08136ee2f3e40a6ba5bc76"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/engines/dos/build-manifest.json"
+    },
+    "htdocs/games/engines/dos/posse-dosbox.wasm": {
+      "before": {
+        "bytes": 2121741,
+        "sha256": "5b6b2168141a96a790095b79b5830f9a4aadae03578f9ea2ef2a99c9b9fe04b6"
+      },
+      "after": {
+        "bytes": 2122849,
+        "sha256": "78a72028377b1a239639e4738afcbec930833d530cc850e34d45abdd80bd4bbc"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/engines/dos/posse-dosbox.wasm"
+    },
+    "htdocs/games/engines/dos/source.tar.gz": {
+      "before": {
+        "bytes": 1098602,
+        "sha256": "5564378c6ff8258dc389e8a50b37e55fd587b3bdfe744cf6ab30fd42c2aa8654"
+      },
+      "after": {
+        "bytes": 1112760,
+        "sha256": "0243b39dd21a2dd70252940a12009c7fe114ac1cf0a02283546e8259610ceae5"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/htdocs/games/engines/dos/source.tar.gz"
+    },
+    "maintenance/dos-site-packages.mjs": {
+      "before": {
+        "bytes": 4234,
+        "sha256": "731b9865fff1088ead6c7d330812489f690d0f9f97076cd2cbf78b7c42e24845"
+      },
+      "after": {
+        "bytes": 4331,
+        "sha256": "629f63764d292228b8e4498bb03a52e0a0fbeb98b35e5360f5c5cfa6afce1918"
+      },
+      "original": "maintenance/snes-site-originals/20261206063551573/maintenance/dos-site-packages.mjs"
+    }
+  },
+  "added": {
+    "htdocs/games/shadowgate/cartridge.json": {
+      "bytes": 1037,
+      "sha256": "a11ba498216f40df601e42a37bd1bf56a1e8df683a61631abb057678f182a754"
+    },
+    "htdocs/games/shadowgate/drive.json": {
+      "bytes": 833714,
+      "sha256": "58fbf4b4acafb672456659da52e06bc3015def4884a3d8c7df82a2601de8b229"
+    },
+    "htdocs/games/shadowgate/game-package.json": {
+      "bytes": 2366,
+      "sha256": "b2a326d759b5f147424abe78d76497477bec3c240eb81bdde58cd9fdff47d090"
+    },
+    "htdocs/games/shadowgate/host-entry.mjs": {
+      "bytes": 1714,
+      "sha256": "3f52a2b075a7177dc97ca6c5495e11a6cc7944503d080608817d3696686ba212"
+    }
+  }
+}
