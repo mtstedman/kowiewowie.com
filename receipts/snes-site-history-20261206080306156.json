@@ -1,0 +1,16 @@
+{
+  "format": "nes-engine-maintenance-history/1",
+  "reason": "Check the touch layouts in a real browser: controls beside the screen when a phone is sideways, and a full-screen handheld with the controller along the bottom",
+  "previous": {
+    "path": "receipts/snes-site-history-20261206073418430.json",
+    "bytes": 22655,
+    "sha256": "d1ee50dfb3dc0158b98166fbcbf85e8d8dbeb1312d0a38cf78d751905f24101d"
+  },
+  "changes": {},
+  "added": {
+    "tests/arcade-touch-layout.browser.mjs": {
+      "bytes": 4277,
+      "sha256": "13b1398c648c645528c761beacc11bfd820b731cc6c95cb274f37fe883038ae4"
+    }
+  }
+}

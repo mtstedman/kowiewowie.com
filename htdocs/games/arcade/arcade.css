@@ -257,3 +257,34 @@ body[data-expanded=true] #session-surface video{width:100%;max-height:80svh}
  #player[data-state=playing] .nes-view [data-snes-button="11"]{grid-area:r;min-width:7rem}
  #player[data-state=playing] .nes-view>[data-save-panel],#player[data-state=playing] .nes-view>.quiet{grid-column:1/-1}
 }
+
+/* Make it bigger (or Fullscreen) on a phone held upright: the player covers the screen like a
+   handheld. The game is as large as fits above the controller, which sits along the bottom;
+   saves and sharing are a scroll away inside the player. Make it smaller returns to the page.
+   --ctl is the controller's exact height and --screen-row the space left for the game. */
+@media (orientation:portrait) and (pointer:coarse){
+ html:has(body[data-expanded=true] #player[data-state=playing]:not([hidden])){overflow:hidden}
+ body[data-expanded=true] #player[data-state=playing]{position:fixed;inset:0;z-index:20;margin:0;border:0;border-radius:0;overflow-y:auto;overscroll-behavior:contain}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]{--menu-h:2.75rem;--ctl-gap:.75rem;--pad:clamp(9rem,44vw,12.5rem);--face:clamp(3.6rem,18vw,4.75rem);
+  --ctl:calc(var(--pad) + var(--ctl-gap) + var(--menu-h) + 1rem);
+  --hh:calc(100dvh - max(.4rem,env(safe-area-inset-top)) - max(.5rem,env(safe-area-inset-bottom)));
+  --screen-row:calc(var(--hh) - 3.4rem - var(--ctl));
+  max-width:none;padding:max(.4rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left))}
+ @media(min-width:601px){:is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]{--ctl:calc(var(--pad) + 1rem)}}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing][data-touch=off]{--ctl:0px}
+ @media(any-pointer:fine){:is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing][data-touch=auto]{--ctl:0px}}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]>.player-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ /* Start, Pause and Make it smaller stay; Select is on the pad, Reset and Change cartridge wait outside. */
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]>.toolbar{flex-wrap:nowrap;margin:0 0 .4rem}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]>.toolbar button{flex:1 1 auto;min-width:0;min-height:0;height:2.5rem;padding:0 .75rem;overflow:hidden;text-overflow:ellipsis;font-size:.8rem}
+ @media(max-width:360px){:is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]>.toolbar button{padding:0 .45rem;font-size:.74rem}}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]>.toolbar :is(#select-game,#reset,#change){display:none}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view:has(>.touch-overlay){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--screen-row) var(--ctl);align-items:center}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view:has(>.touch-overlay)>.video-frame{justify-self:center;width:min(100%,calc((var(--screen-row) - 14px)*16/15 + 14px));max-width:none;margin:0;padding:6px;border-radius:.8rem}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view:has(>.touch-overlay) canvas{width:100%;height:auto;max-height:none}
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view>.touch-overlay{--pad:inherit;--face:inherit;height:var(--ctl);margin:0;padding:.5rem .25rem;align-content:center}
+ @media(max-width:600px){
+  :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view>.touch-overlay{grid-template-rows:var(--pad) var(--menu-h);row-gap:var(--ctl-gap)}
+  :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing] .nes-view .touch-menu button{min-height:0;height:var(--menu-h)}
+ }
+}
