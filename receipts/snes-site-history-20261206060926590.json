@@ -1,0 +1,147 @@
+{
+  "format": "nes-engine-maintenance-history/1",
+  "reason": "Publish NES arcade cartridge yo-noid",
+  "previous": {
+    "path": "receipts/snes-site-history-20261206034813152.json",
+    "bytes": 4777,
+    "sha256": "8c6da83cc8664e1a6242535b99e205f2ef069ac55ab09e92247f4ffbd43d6716"
+  },
+  "changes": {
+    "htdocs/games/arcade/catalog.json": {
+      "before": {
+        "bytes": 2916,
+        "sha256": "7126ac51464caf04d68b220fa580413e7eec394d7149296cff619b0be818bae0"
+      },
+      "after": {
+        "bytes": 3063,
+        "sha256": "47605df92cfe292311a235378400c3b112099e4c41cef310c677ec4309736129"
+      },
+      "original": "maintenance/snes-site-originals/20261206060926590/htdocs/games/arcade/catalog.json"
+    },
+    "tests/arcade-runtime-source-pins.json": {
+      "before": {
+        "bytes": 275752,
+        "sha256": "7b26c8d0f3c9d4867032670ddd6da4be5c4befe6dbab9bd24ed5310c14316dc5"
+      },
+      "after": {
+        "bytes": 279206,
+        "sha256": "9f5133da59f69684845ec4f49c9f88d1d86c204363a445cb9f9eff7adf783e11"
+      },
+      "original": "maintenance/snes-site-originals/20261206060926590/tests/arcade-runtime-source-pins.json"
+    }
+  },
+  "added": {
+    "htdocs/games/yo-noid/cartridge/bank-0-high.mjs": {
+      "bytes": 1517388,
+      "sha256": "1c00af29aea31a797b2130d1a19b122aa53e8e282b0a84c499a49149b2da2707"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-0-low.mjs": {
+      "bytes": 1517388,
+      "sha256": "753697f996ca52091d5f32c1621f074f9f0363b6a57b2d5357a2dc28b834e96d"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-1-high.mjs": {
+      "bytes": 2160676,
+      "sha256": "dff3d52910cebba27074986edcb650d344a90932e4496d9cc145339366af36fb"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-1-low.mjs": {
+      "bytes": 2160676,
+      "sha256": "d9aedbb59f493706986eea19c10818fb68e7ce5579b123be2b929461ad4e5b62"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-2-high.mjs": {
+      "bytes": 1724098,
+      "sha256": "26be2fa792b9ce26bc9e2854c07bdcdeed06821c82447fc1e560988bfa8ba026"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-2-low.mjs": {
+      "bytes": 1724098,
+      "sha256": "e4a4433ff738c2d827067018b36980345962aa2e6b608588a79aaeba636c4e4b"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-3-high.mjs": {
+      "bytes": 1750657,
+      "sha256": "9becc9fedb2ccd0117ff6ba83d2ff0dea35510927eab60ad27267889a9a5adb3"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-3-low.mjs": {
+      "bytes": 1750657,
+      "sha256": "db75f6ed286e81b79575919cbd6aa10f60c557994f04c51bad67e4e349fbbd0c"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-4-high.mjs": {
+      "bytes": 1676379,
+      "sha256": "be719bfd8b2a361cca105c2dcd8bbf495c7b1d62b1c2e547c2b1de73cebacda2"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-4-low.mjs": {
+      "bytes": 1676379,
+      "sha256": "efa7dbb21090a7c8b9df01d915d3a19bc920d109f07230eed6d5407955a5554d"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-5-high.mjs": {
+      "bytes": 2065936,
+      "sha256": "497b69161854b34eef2553352ab388a011be8a1e4946a83518c247e3ec82ff1c"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-5-low.mjs": {
+      "bytes": 2065936,
+      "sha256": "67eb24243fed4d9e32c996c335a332a117f9d9dfdfc5d11842bcb464308afb21"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-6-high.mjs": {
+      "bytes": 2210063,
+      "sha256": "896a29e6a51add65d7377a89d6904ba74213f22c62bc814667811a512ae102d0"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-6-low.mjs": {
+      "bytes": 2210063,
+      "sha256": "8dd8daa9788116af100677d67de50252c6c5ae46f0852ec74494eb8d797f2e24"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-7-high.mjs": {
+      "bytes": 2014926,
+      "sha256": "413c1c39249762deb366f26f8e72b836aa29048b93dd9685fac3cd0c27b3de06"
+    },
+    "htdocs/games/yo-noid/cartridge/bank-7-low.mjs": {
+      "bytes": 2016178,
+      "sha256": "41e4deb600f9164739706e81cb565c0f2f9fd7766a41f264ea5c788602d6888d"
+    },
+    "htdocs/games/yo-noid/cartridge/cartridge-manifest.json": {
+      "bytes": 2911,
+      "sha256": "ab7ecd58f225debb0bb3ec462188bfdbfa177f4eb0f349cfff4089c46318e7a6"
+    },
+    "htdocs/games/yo-noid/cartridge/cartridge.mjs": {
+      "bytes": 524364,
+      "sha256": "615f185a6f9e7191fd4a7cb3e226008613d8bae0bfa9454b6f0ce7ea27239a88"
+    },
+    "htdocs/games/yo-noid/cartridge/data.mjs": {
+      "bytes": 3422,
+      "sha256": "6073bc6acd2ebde850ced10f6e9184bd873e60b30ab2e031e4bf60aadbe193ba"
+    },
+    "htdocs/games/yo-noid/cartridge/entry.mjs": {
+      "bytes": 182,
+      "sha256": "77a817fefcbf47beaabcbc91e99b64cf9a7b6841b1e9153afada2d7f809ac0b3"
+    },
+    "htdocs/games/yo-noid/composition-entry.mjs": {
+      "bytes": 315,
+      "sha256": "bf3165a5af7c0f257b070784b03ccab516ab52e0c7bbed4724de1d6c3e69833f"
+    },
+    "htdocs/games/yo-noid/composition.json": {
+      "bytes": 9791,
+      "sha256": "9ad6447ef35eb02b5f626efc57fe262ea2d5c976979efa97befdb46422000a41"
+    },
+    "htdocs/games/yo-noid/game-package.json": {
+      "bytes": 11558,
+      "sha256": "1f398d2623925657eb6c40554e31cadd08b8c9f5adcb932a34fafc53ba9ee5aa"
+    },
+    "htdocs/games/yo-noid/gamepad.mjs": {
+      "bytes": 56,
+      "sha256": "cf88235e6e68b57e4b09548f01d4378fc40017b719e55f43b0d643937d3ff62c"
+    },
+    "htdocs/games/yo-noid/host-entry.mjs": {
+      "bytes": 346,
+      "sha256": "818677db1962032d02927956a4d20493d030f9e4c42e9cc7435bd6636cae99ee"
+    },
+    "htdocs/games/yo-noid/host-runtime.mjs": {
+      "bytes": 188,
+      "sha256": "82e75da81c7bd6e5679f29e72ff6c045835a0449faf19f577f3b61e84a41f40e"
+    },
+    "htdocs/games/yo-noid/touch-dpad.mjs": {
+      "bytes": 56,
+      "sha256": "07180ddcdbe2669ac63eee64a6d1d8d26a2e92fbd8ae995b850126f5ce71694e"
+    },
+    "htdocs/games/yo-noid/worker.mjs": {
+      "bytes": 483,
+      "sha256": "66d1bf627497eac596f7df8783639779bb45e680e8c07727ebbfeb21c5ffa4f7"
+    }
+  }
+}
