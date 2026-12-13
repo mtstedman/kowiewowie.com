@@ -13,29 +13,30 @@ allocation rules.
 | --- | --- |
 | Upstream repository | <https://github.com/grindinggear/poe2-skilltree-export> |
 | Upstream file | `data.json` |
-| Pinned commit | `bd87e6512c92b868542eddfb1ba4ea8b6dc2da36` (commit message / export version `0.5.5`, committed 2026-09-04) |
-| Pinned URL | <https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/bd87e6512c92b868542eddfb1ba4ea8b6dc2da36/data.json> |
+| Pinned commit | `73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18` (commit message `1.0.0 preview`, committed 2026-12-11; pinned as export version `1.0.0`) |
+| Pinned URL | <https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18/data.json> |
 | Installed as | `database/data/poe2-passive-tree/data.json` (import source; pinned by `source.json` in this directory) |
-| Size | 5,140,821 bytes |
-| SHA-256 | `b52be9c4f17e4114064255ef1b8c58292e9db0e395d95af235a8d3fef0d44642` |
+| Size | 5,332,408 bytes |
+| SHA-256 | `765bcfa6f95d7361d8f0dbd820a38b32fe0a02ecf616bfbac75eba4b8e0f5966` |
 
-The SHA-256 above was computed over the installed file on 2026-10-01; its byte size equals the
+The SHA-256 above was confirmed over the installed file on 2026-12-13; its byte size equals the
 size of the upstream file at the pinned commit. To re-verify against upstream:
 
 ```sh
 sha256sum database/data/poe2-passive-tree/data.json
-curl -fsSL https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/bd87e6512c92b868542eddfb1ba4ea8b6dc2da36/data.json | sha256sum
+curl -fsSL https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18/data.json | sha256sum
 ```
 
 Both commands must print the digest in the table.
 
 **Version scope.** The export has no version field of its own (top-level keys: `tree`, `classes`,
-`groups`, `nodes`, `edges`, `skillOverrides`, `jewelSlots`, `min_x`, `min_y`, `max_x`, `max_y`).
-The version, URL and commit reported by `TreeData.version` / `TreeData.source` are the
-values pinned in `source.json`, which the import records in `poe2_tree_versions` and the API
-reports with the tree. The page must present this as "export 0.5.5", not as
-the current live game: nothing here proves parity with whatever client build is live, and the
-upstream "Releases" page is not a reliable freshness signal (it labels 0.5.2 "Latest").
+`groups`, `nodes`, `skillOverrides`, `jewelSlots`, `min_x`, `min_y`, `max_x`, `max_y`). The
+version comes from the upstream commit message; upstream explicitly labels this commit
+`1.0.0 preview`. The version, URL and commit reported by `TreeData.version` / `TreeData.source`
+are the values pinned in `source.json`, which the import records in `poe2_tree_versions` and the
+API reports with the tree. The page must present this as "export 1.0.0", not as the current live
+game: the `preview` label and the export alone do not prove parity with whatever client build is
+live, and the upstream "Releases" page is not a reliable freshness signal.
 
 ## Attribution and notices
 
@@ -114,17 +115,19 @@ the pins, that the manifest is current, and that every drawable node has an icon
 
 Line numbers refer to the installed, pretty-printed `data.json`.
 
-- `classes` (lines 3–625): 12 entries indexed 0–11 — Marauder, Witch, Ranger, Duelist, Shadow,
+- `classes` (lines 3–879): 12 entries indexed 0–11 — Marauder, Witch, Ranger, Duelist, Shadow,
   Templar, Warrior, Sorceress, Huntress, Mercenary, Monk, Druid. Classes have no ID field;
   ascendancies have `id` (e.g. `Witch1`) and `name`. `overridePairs` is `[]` when empty and an
   object map `{"<original node id>": <skillOverrides id>}` otherwise.
-- `nodes` (from line 20987): 5,152 passive nodes keyed by numeric skill hash, plus one synthetic
-  `"root"` entry (no `skill`, no coordinates) whose `out` lists the six class-start nodes.
-  Non-root nodes carry `skill` (equal to the key in every inspected node) and world
+- `nodes` (lines 25411–175576): 5,592 passive nodes keyed by numeric skill hash, plus one
+  synthetic `"root"` entry (no `skill`, no coordinates) whose `out` lists the six class-start
+  nodes. Non-root nodes carry `skill` (equal to the key in every inspected node) and world
   coordinates `x`/`y`; `normalizeTree()` enforces both for the whole file.
-- `edges`: `{from, to, orbit?, orbitX?, orbitY?}`; `from` is the string `"root"` for the first six.
-- `skillOverrides` (from line 194734): replacement `name`/`icon`/`stats` records keyed by
-  override ID.
+- There is no top-level `edges` array in 1.0.0. Ordered connectivity is the 6,612 entries in each
+  node's `out` list: six synthetic-root connections and 6,606 non-root edges. Optional
+  per-node `connections` records add `orbit`/`orbitX`/`orbitY` drawing geometry for an `out`
+  target. The importer and normalizer validate and rebuild the former edge representation.
+- `skillOverrides` (lines 175577–181525): 324 replacement records keyed by override ID.
 - Six class-start nodes carry `classStartIndex` pairs, so classes share geometric starts:
   `47175` → [0 Marauder, 6 Warrior], `54447` → [1 Witch, 7 Sorceress], `50459` → [2 Ranger,
   8 Huntress], `50986` → [3 Duelist, 9 Mercenary], `44683` → [4 Shadow, 10 Monk],
@@ -137,21 +140,25 @@ dangling row) and stores, per export version:
 
 - `poe2_tree_classes` / `poe2_tree_ascendancies`: export order, names, and each class's start
   node (two classes can share one).
-- `poe2_tree_nodes`: skill hash, upstream string `id` (NULL marks a placeholder), name, stats,
-  `x`/`y`, `ascendancyId`, `isFree`, `isMultipleChoice`, the resolved `multipleChoiceParent`
-  of each option, `unlockConstraint.ascendancy`, and `kind` derived with the same precedence
-  as `nodeKind()` in `tree-data.js`.
-- `poe2_tree_node_unlock_requirements` and `poe2_tree_node_keystones_in_radius`: the
-  `unlockConstraint.nodes` and `keystonesInRadius` lists, in export order.
-- `poe2_tree_edges`: every edge except the six root edges, in export order, with orbit geometry.
+- `poe2_tree_nodes`: skill hash, upstream string `id` (NULL marks an unreleased placeholder),
+  name, stats, `x`/`y`, `ascendancyId`, `isFree`, `isMultipleChoice`, the resolved
+  `multipleChoiceParent` of each graph option, `unlockConstraint.ascendancy`, and `kind` derived
+  with the same precedence as `nodeKind()` in `tree-data.js`. Twelve Master at Arms nodes whose
+  unlock requirement is a `variantEffects` override ID are stored as non-allocatable `mastery`
+  kind until per-node variants are modelled.
+- `poe2_tree_node_unlock_requirements` and `poe2_tree_node_keystones_in_radius`: graph-node
+  `unlockConstraint.nodes` requirements and `keystonesInRadius` lists, in export order. Variant
+  effect IDs are validated against `skillOverrides` but are not inserted as graph-node FKs.
+- `poe2_tree_edges`: the 6,606 non-root edges derived from node `out` lists, with geometry from
+  matching `connections` records.
 - `poe2_tree_skill_overrides` and the class / ascendancy override-pair tables. Override pairs
   keep their node ID without a foreign key, because the two dangling Druid pairs described
   below name nodes that do not exist.
 
 Not imported, because nothing in the planner reads them: icons and art, `group`/`orbit`/
-`orbitIndex`, the per-node `in`/`out`/`edges` lists (the edge list carries every connection),
-flavour text, `recipe`, `granted*` attributes and skills, `isGenericAttribute`, `isBlighted`,
-`hideConnection` and point-grant fields.
+`orbitIndex` after edge geometry is derived, per-node `in`, flavour text, `recipe`, `granted*`
+attributes and skills, `isGenericAttribute`, `isBlighted`, `hideConnection`, point-grant fields,
+and the contents of `variantEffects` beyond their validated effect IDs.
 
 `GET /api/v1/poe2/tree` rebuilds the export layout from these rows (`classes`, `nodes`,
 `edges`, `skillOverrides`): `kind` becomes the single export flag `nodeKind()` maps back to it,
@@ -166,24 +173,27 @@ allocation model for every class and ascendancy as the file does.
   as a string. `x`/`y`, `name` and `stats` are copied unchanged. The upstream string `id`
   (e.g. `AscendancyDruid1Notable2`) and the other imported fields stay available in
   `TreeData.raw` (the API payload as received).
-- `TreeData.nodes` holds **all 5,152** keyed nodes. Only the synthetic `"root"` is left out,
-  because it has no coordinates or skill hash; its six edges are likewise left out of
+- `TreeData.nodes` holds **all 5,592** keyed nodes. Only the synthetic `"root"` is left out,
+  because it has no coordinates or skill hash; its six connections are likewise left out of
   `TreeData.edges`. Nothing else is dropped at this level.
 - `kind` is derived from export flags: `classStart` (`classStartIndex`), `ascendancyStart`
   (`isAscendancyStart`), `mastery` (`isMastery`), `keystone`, `jewelSocket`, `notable`, `small`,
-  and `placeholder` for nodes exported with `"id": null`.
+  and `placeholder` for nodes exported with `"id": null`. The 12 nodes gated by a
+  `variantEffects` override are normalized as non-allocatable `mastery` nodes until those
+  per-node choices are modelled.
 - `domain` is `ascendancy` when the node has an `ascendancyId`, else `passive`.
 - `ClassOption.id` is the class `name` (the export has no class ID). Ascendancy IDs are the
   export's own (`Witch1`, `Druid2`, …).
 - Errors (all `Error` with a `PoE2 passive tree:` prefix): non-object export or sections;
   non-numeric node key or `skill` ≠ key; non-finite `x`/`y`; non-string name/stats;
-  `in`/`out`, edge, `unlockConstraint`, `keystonesInRadius`, `multipleChoiceParent`,
-  `classStartIndex` or `overridePairs` override IDs that do not resolve; duplicate start nodes;
-  a released class without a start node. `loadTree` adds descriptive errors for network
-  failures, non-2xx responses and invalid JSON.
-- **Dangling `overridePairs` are skipped and counted, not fatal.** The pinned export has 74
+  `in`/`out`, `connections`, top-level API edges, graph `unlockConstraint`,
+  `keystonesInRadius`, `multipleChoiceParent`, `classStartIndex`, `variantEffects`, or
+  `overridePairs` IDs that do not resolve; duplicate start nodes; a released class without a
+  start node. `loadTree` adds descriptive errors for network failures, non-2xx responses and
+  invalid JSON.
+- **Dangling `overridePairs` are skipped and counted, not fatal.** The pinned export has 223
   `overridePairs` entries; two of them, both on class **Druid** — `"55194": 57601` and
-  `"19680": 40837` (`data.json` lines 569 and 571) — name node IDs that do not exist in `nodes`,
+  `"19680": 40837` (`data.json` lines 824 and 826) — name node IDs that do not exist in `nodes`,
   while both override targets exist in `skillOverrides`. Such a pair (key is a well-formed
   numeric node ID, not `"root"`, absent from `nodes`) still has its override ID and
   `skillOverrides` entry validated, but it is left out of the class/ascendancy override map and
@@ -194,12 +204,14 @@ allocation model for every class and ascendancy as the file does.
 
 ## Offered classes and ascendancies
 
-Offered (8 classes, 23 ascendancies; "no ascendancy" is always supported by passing `null`):
+Offered (10 classes, 27 ascendancies; "no ascendancy" is always supported by passing `null`):
 
 | Class (start node) | Ascendancies |
 | --- | --- |
 | Witch (`54447`) | Infernalist `Witch1`, Blood Mage `Witch2`, Lich `Witch3`, Abyssal Lich `Witch3b` |
 | Ranger (`50459`) | Deadeye `Ranger1`, Pathfinder `Ranger3` |
+| Duelist (`50986`) | Master at Arms `Duelist1`, Knight `Duelist2` |
+| Shadow (`44683`) | Assassin `Shadow1`, Infiltrator `Shadow2` |
 | Warrior (`47175`) | Titan `Warrior1`, Warbringer `Warrior2`, Smith of Kitava `Warrior3` |
 | Sorceress (`54447`) | Stormweaver `Sorceress1`, Chronomancer `Sorceress2`, Disciple of Varashta `Sorceress3` |
 | Huntress (`50459`) | Amazon `Huntress1`, Spirit Walker `Huntress2`, Ritualist `Huntress3` |
@@ -209,19 +221,17 @@ Offered (8 classes, 23 ascendancies; "no ascendancy" is always supported by pass
 
 Excluded, with the evidence in the pinned file:
 
-- **Marauder, Duelist, Shadow, Templar** — `"ascendancies": []` and no `overridePairs`
-  (lines 4–13, 186–215). Their ascendancy clusters (`Marauder1..3`, `Duelist1..3`,
-  `Shadow1..3`, `Templar1..3`) exist only as nodes with `"id": null`, empty `name` and empty
-  `icon` (e.g. lines 26566–26750). Path of Building's converter skips classes with no
-  ascendancies and nodes with a nil `id` for the same reason.
-- **Ranger2, Druid3** — `"name": null`, `"image": null` (lines 159–166, 615–622); their nodes are
-  `id: null` placeholders.
-- A class is offered only if it has at least one offered ascendancy and a class-start node.
+- **Marauder and Templar** still have `"ascendancies": []` (lines 4–13 and 361–370).
+- **Ranger2, Duelist3, Shadow3 and Druid3** have `"name": null` and `"image": null`; their
+  graph nodes are among the 170 `id: null` placeholders. The installed file's Ranger slots are
+  still `Ranger1` Deadeye, unnamed `Ranger2`, then `Ranger3` Pathfinder.
+- A class is offered only if it has at least one named ascendancy with graph nodes (or a verified
+  sibling-hosted variant such as Abyssal Lich) and a class-start node.
 
 **Abyssal Lich (`Witch3b`) is offered as a variant of Lich.** It has a name, illustration and
 flavour text (lines 99–129) and no graph nodes of its own; instead its 13 `overridePairs` map
 graph nodes in the Lich (`Witch3`) cluster to `skillOverrides` records tagged
-`"ascendancyId": "Witch3b"` (e.g. line 195403). The model therefore uses the Lich node tree
+`"ascendancyId": "Witch3b"` (e.g. line 178125). The model therefore uses the Lich node tree
 (same IDs, positions, connections, start node `23710`) with those replacements applied.
 `normalizeTree()` checks that every one of the 13 targets is a `Witch3` node before offering
 it; if that ever stops holding, Abyssal Lich is not offered. Corroboration: Path of
@@ -239,8 +249,10 @@ Scope: **ordinary shared allocations only.** Weapon-set allocations are not mode
 - `nodes`: the passives that exist for the selected class/ascendancy — every main-tree passive,
   the selected class's start node, and (when an ascendancy is chosen) that ascendancy's nodes.
   Left out, deliberately: other classes' start nodes, other ascendancies' nodes, `placeholder`
-  nodes, `mastery` nodes, and nodes whose `unlockConstraint` names a different ascendancy or
-  references a node that is not in the model. All of them remain in `TreeData.nodes`.
+  nodes, image-only `mastery` nodes, the 12 nodes gated by unmodelled `variantEffects`, the seven
+  weapon-set-specific free Master at Arms choices, and nodes whose `unlockConstraint` names a
+  different ascendancy or references a node that is not in the model. All remain in
+  `TreeData.nodes`.
 - `edges`: official connections between model nodes (deduplicated).
 - `rootIds`: `[classStart]` or `[classStart, ascendancyStart]`. Roots are implicit and free;
   they may appear in an allocation list and are ignored.
@@ -256,35 +268,39 @@ These rules are read directly from data in `data.json`.
 
 1. **Class starts.** The class root is the node whose `classStartIndex` contains the class
    index; two classes can share it and differ only by overrides and ascendancies.
-2. **Class / ascendancy overrides.** `overridePairs` + `skillOverrides`, as above. Witch (23
-   pairs), Huntress (18) and Druid (20) differ from the class that shares their start.
-3. **`unlockConstraint` is conjunctive.** A constrained node needs every node in
+2. **Class / ascendancy overrides.** `overridePairs` + `skillOverrides`, as above. Class pair
+   counts are Witch 23, Duelist 30, Shadow 35, Warrior 32, Huntress 18, Mercenary 30, Monk 35
+   and Druid 20 (223 total, including the two dangling Druid pairs).
+3. **`unlockConstraint` is conjunctive.** A constrained node needs every graph node in
    `unlockConstraint.nodes` allocated, and, when `unlockConstraint.ascendancy` is set, that
-   ascendancy selected. In the pinned file 200 nodes carry `unlockConstraint` and 197 of those
-   also name an ascendancy. Inspected examples: the Oracle-only "Paths Not Taken" nodes
-   (e.g. `21218`, `60708`, `45226`) require `Druid1` plus "The Unseen Path" (`5571`);
-   "Sacred Unity" (`28254`, Spirit Walker) requires `41401`, `62743` and `46070` with no
-   ascendancy field. Every constraint is evaluated generically; the connectivity rule still
-   applies on top.
-4. **Multiple-choice membership.** Hubs carry `isMultipleChoice` (`60287`, `42416`, `57141`,
-   `16433`, `52395`); options carry `isMultipleChoiceOption` and an explicit
-   `multipleChoiceParent`.
-5. **Cross-start access is encoded as edges.** Pathfinder's options "Path of the Warrior"
-   (`57253`) and "Path of the Sorceress" (`12795`) — "Can Allocate Passive Skills from the
-   …'s starting point" — are wired by export edges to main-tree nodes beside that start. The
-   model keeps those edges for Pathfinder, so main-tree nodes can be allocated off the chosen
-   option; for every other build the ascendancy nodes (and so the edges) are absent.
+   ascendancy selected. In the pinned file 225 nodes carry `unlockConstraint` and 197 of those
+   also name an ascendancy. Inspected examples: Oracle nodes `21218`, `60708` and `45226`
+   require `Druid1` plus "The Unseen Path" (`5571`); "Sacred Unity" (`28254`, Spirit Walker)
+   requires `41401`, `62743` and `46070` with no ascendancy field. Twelve Master at Arms nodes
+   instead require one of three `variantEffects` IDs (`19007`, `19993`, `20051`) stored in
+   `skillOverrides`; they remain unavailable until per-node variants are modelled.
+4. **Multiple-choice forms.** The graph-node form now has one `isMultipleChoice` hub,
+   "Traditions of Combat" (`34566`), and three `isMultipleChoiceOption` nodes (`1718`, `37`,
+   `49874`) with explicit `multipleChoiceParent`. Separately, 15 nodes carry
+   `isMultipleChoiceVariant` with 47 `variantEffects`; those choices alter one node's effect
+   rather than adding graph nodes.
+5. **Cross-start access moved to a node variant.** Pathfinder's "Path Seeker" (`16433`) has
+   `variantEffects` for "Path of the Sorceress" (`12795`) and "Path of the Warrior" (`57253`).
+   The 1.0.0 graph has no cross-start edges for those effect IDs. Because per-node variants are
+   not modelled, the planner does not currently grant either alternate starting point.
 6. **Disconnected allocation.** Oracle's "Entwined Realities" (`32905`) reads "Non-Keystone
    Passive Skills in Medium Radius of allocated Keystone Passive Skills can be allocated without
-   being connected to your tree". The export lists the affected nodes itself: 1,573 nodes
-   carry a `keystonesInRadius` list of keystone IDs (33 nodes are flagged `isKeystone`).
-   Spot check: node `63926` lists keystone `47759` ("Whispers of Doom"), 1,097 world units
-   away. No radius constant is invented. Reading `keystonesInRadius` as this notable's radius
-   relation is an inference from the field name, the stat text and that spot check.
-7. **`isFree` wiring.** Exactly three nodes carry `isFree`: "Smith's Masterwork" (`9988`,
-   Smith of Kitava), "Sanguimancy" (`8415`, Blood Mage) and "Sacred Unity" (`28254`, Spirit
-   Walker). Each is an ascendancy notable whose `in` list contains its own ascendancy start
-   (`5852`, `59822`, `63493`).
+   being connected to your tree". The export lists the affected nodes itself: 1,084 nodes
+   carry a `keystonesInRadius` list of keystone IDs (38 nodes are flagged `isKeystone`). Spot
+   check: node `62677` lists keystone `47759` ("Whispers of Doom"). No radius constant is
+   invented. Reading `keystonesInRadius` as this notable's radius relation is an inference from
+   the field name, the stat text and that spot check.
+7. **`isFree` wiring.** Ten nodes carry `isFree`. Three ordinary shared nodes remain adjacent
+   to their ascendancy starts: "Smith's Masterwork" (`9988` → `5852`), "Sanguimancy"
+   (`8415` → `59822`) and "Sacred Unity" (`28254` → `63493`). Seven Master at Arms weapon
+   masteries — `32805`, `46444`, `49122`, `18378`, `13437`, `18262`, `8478` — are free leaves
+   of "Manifold Master" (`50042`), whose text selects one free mastery for each weapon set; they
+   are excluded from this ordinary shared-allocation model.
 
 ### Interpretations (not documented by GGG)
 
@@ -301,15 +317,14 @@ interpretations, with their basis; treat them as such when the export is refresh
   runs through them. Basis: Path of Building's converter maps `isMastery` to `isOnlyImage` and
   its path search skips them; the community viewer blocks them.
 - **Other class starts and the synthetic root are not traversable.** Basis: same two tools.
-- **`isFree` means "costs no point", nothing more.** A free node is charged 0 points, but it is
-  still an ordinary node: it needs a connection and its `unlockConstraint`, and it is never a
-  root. This is applied only to the wiring verified in rule 7; any other `isFree` node makes
-  `buildAllocationModel` throw instead of guessing. Basis for zero cost: the export's flag
-  name, and Path of Building, which maps it to `isFreeAllocate` and leaves such nodes out of
-  its point count. Path of Building additionally treats them as connected to the start; that
-  is unnecessary here because all three are adjacent to their start anyway. **Unverified:**
-  whether the game client allocates these nodes automatically. The model neither forces nor
-  forbids them.
+- **`isFree` means "costs no point", nothing more, for ordinary shared nodes.** A shared free
+  node is charged 0 points, but it still needs a connection and its `unlockConstraint`, and it
+  is never a root. This is applied only to the three start-adjacent nodes verified in rule 7;
+  any other shared `isFree` pattern makes `buildAllocationModel` throw instead of guessing.
+  The seven Manifold Master choices are excluded as weapon-set-specific. Basis for zero cost:
+  the export's flag name and Path of Building's `isFreeAllocate` treatment. **Unverified:**
+  whether the game client allocates the three shared nodes automatically. The model neither
+  forces nor forbids them.
 - **Multiple choice.** At most one option per hub; an option requires its hub. The hub costs one
   ascendancy point and the option costs nothing, so hub + option = 1 point. A hub without an
   option is accepted as "choice pending" (no option is auto-picked). Basis: Path of Building's
@@ -336,12 +351,13 @@ interpretations, with their basis; treat them as such when the export is refresh
 
 ### Not modelled
 
-- Weapon-set specific allocations (separate per-set branches and their point accounting).
-- Point **budgets**. `grantedPassivePoints` (e.g. Pathfinder nodes) changes how many points a
-  character has, not what an allocation costs; `pointCost` reports cost only.
-- Per-node stat choices that do not affect legality: the Strength/Dexterity/Intelligence choice
-  on `isGenericAttribute` nodes (override IDs `26297`, `14927`, `57022`) and Pathfinder's
-  "Traveller's Wisdom" alternatives. Attribute nodes show their generic stat text.
+- Weapon-set specific allocations (separate per-set branches and their point accounting),
+  including Manifold Master's seven free weapon mastery choices.
+- Point **budgets**. `grantedPassivePoints` and `weaponPassivePointsGranted` change available
+  points, not what an allocation costs; `pointCost` reports cost only.
+- Per-node `variantEffects` choices (15 nodes / 47 effects), including Pathfinder's Path Seeker
+  cross-start choice and Master at Arms warband branches. Nodes gated by a variant effect remain
+  unavailable. Other stat-only choices such as generic attributes likewise show base text only.
 - Items and jewels. Jewel radius effects and item-granted passives are ignored. Sockets that
   only an item can allocate (the community viewer reports the "Voices" sinister sockets as
   graph-disconnected) stay in the model as nodes; with no connection they cannot be allocated

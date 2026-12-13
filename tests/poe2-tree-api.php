@@ -54,7 +54,7 @@ $source = ['version' => $manifest['version'], 'url' => $manifest['url'], 'commit
 
 // ---- Import --------------------------------------------------------------------
 $first = $importer->importFromManifest($manifestPath);
-check($first['nodes'] === 5152 && $first['edges'] === 6070, 'the pinned export imports 5,152 nodes and 6,070 non-root edges');
+check($first['nodes'] === 5592 && $first['edges'] === 6606, 'the pinned export imports 5,592 nodes and 6,606 non-root edges');
 $second = $importer->importFromManifest($manifestPath);
 check($second['status'] === 'unchanged', 'a repeated import of the same export changes nothing');
 check($repository->current()['version'] === $manifest['version'], 'the pinned version is current after import');
@@ -102,9 +102,11 @@ $data = $response->payload['data'] ?? null;
 check(is_array($data), 'the tree response has a data object');
 check($data['version'] === $manifest['version'], 'the payload reports the pinned version');
 check($data['source'] === ['url' => $manifest['url'], 'commit' => $manifest['commit'], 'sha256' => $manifest['sha256']], 'the payload reports the pinned source');
-check(count(get_object_vars($data['tree']['nodes'])) === 5152, 'the payload carries every node');
-check(count($data['tree']['edges']) === 6070, 'the payload carries every non-root edge');
+$payloadNodes = get_object_vars($data['tree']['nodes']);
+check(count($payloadNodes) === 5592, 'the payload carries every node');
+check(count($data['tree']['edges']) === 6606, 'the payload carries every non-root edge');
 check(count($data['tree']['classes']) === 12, 'the payload carries every class in export order');
+check(($payloadNodes['54447']['classStartIndex'] ?? null) === [1, 7], 'node 54447 remains the shared Witch and Sorceress start');
 
 foreach ([$etag, "W/{$etag}", "\"stale\", {$etag}", '*'] as $validator) {
     $revalidated = treeRequest($application, 'GET', ['If-None-Match' => $validator]);

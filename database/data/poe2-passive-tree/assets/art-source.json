@@ -1,11 +1,13 @@
 {
   "repository": "https://github.com/grindinggear/poe2-skilltree-export",
-  "commit": "bd87e6512c92b868542eddfb1ba4ea8b6dc2da36",
+  "commit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
   "path": "assets/",
   "note": "Unmodified copies. *.webp are served from htdocs/assets/img/path-of-exile-2/; *.json descriptors stay here as build input.",
   "files": {
     "background-druid.json": "f095accf3aec4fb6589bd5cec5a07b75d374f7c1150e8cf55cc929acd5c8279c",
     "background-druid.webp": "c5ca72d61154b1502bf09ccdd09fac3098f876098ed5b3a59a2f783c3f803557",
+    "background-duelist.json": "6f853fad2ee6039f2f2b20b12f5bee5727af5918d8c5515f9302eeb4f81e3c78",
+    "background-duelist.webp": "d044704a5758eb295bcc5e1bcadcd4cbc4536ec71d591633adba0c29505a81d7",
     "background-huntress.json": "e6a459eb52402d08169b63cb2453c16bb9fe4bdef913db8a15fb196c7e2fb1b2",
     "background-huntress.webp": "411b230bf639b4f3d4639a81b89f1f8ca79571508ccc8a7e57f6820639649314",
     "background-mercenary.json": "ba9f0cdf1260bb16c5b283b8ccdfefe9bea38b6fb722025b4e54b2522ee22873",
@@ -14,6 +16,8 @@
     "background-monk.webp": "634d7d3b07ab3067c9b8096336f23ac88c9c4dc05e566515706583c41b88c48c",
     "background-ranger.json": "aacc84edd2d3f9e971214d1dae3aac425f2eb4a3834b5faf6ca9fc3c2e6815f4",
     "background-ranger.webp": "53978d611dd6b2b312e78460c13f04b2e89d7e2a93959595d5626495a24eb53b",
+    "background-shadow.json": "a72b252676d12cf5fe0a844657f72747e4d4c9c5e4d51a0ab262e487293a5d04",
+    "background-shadow.webp": "506663bfdb5f789d845ce5bf308a5112adca717131abd9c54cff6753209c83a3",
     "background-sorceress.json": "33063d28f88e6317506072c035acdea1d3bd18f389f53f28586c9fdd04e49901",
     "background-sorceress.webp": "fe1e80be86fcea8d44ec3e9b84901cd8ae8731c1abe0d40286499ecf9e2e37d4",
     "background-warrior.json": "8cdee8ca3cc83b537351c6ee89e2a1e11d868a83c2ef99b1f95da07f7610fd70",
@@ -22,13 +26,13 @@
     "background-witch.webp": "65f72d5c6a3baf94281c3874770b70a7c55013f63be4169e31ccf3c4881d5a86",
     "background.json": "82d9186e24f3556e1053bcfe5dc9eef1d6062e568b254be5b501ca5639b2b65b",
     "background.webp": "97a2fc6f454cc1628f2ba109e3d2adf1c281dd260a592f39d7dba09218f6797b",
-    "frame.json": "7c66c0060eba66b8a12407a4de52b82e4d107e359f7abe33aed0ef178b4eeced",
-    "frame.webp": "a87c8460ec7b5ef46f2741c3314fdd5bb6183ca03d9b9eec6ef545bd1b177b60",
+    "frame.json": "3f1cab7ce7eb41ccbcdb7f136243e86a0eeedd1c4cebc80853e4edda7351c8f3",
+    "frame.webp": "30cd2b70f2e98a72169a4621e2faf9794bc0d6bed2d36bddb64ed5fc749d3332",
     "group-background.json": "8d8e85d6ee1bba980bfddcb1f50bbe80d14bc05529964bcc6f201b135dd62b1e",
     "group-background.webp": "9ab11bf6007372991727257a1e576f78872a782d048d21a382d4748ca4828a69",
-    "skills-disabled.json": "5b3393a6e01977ab8f96faa649cb6e59226ec92df470209c6ad8008a3acf3051",
-    "skills-disabled.webp": "18016eb5a93e29aef46231e5bf56aecf3db565f469cb79626d2c831cda9cb2b9",
-    "skills.json": "a7b80d577d2f81fa3c475e432b21225951272dcc3687e506143cd850c2f9f72e",
-    "skills.webp": "b7ee18066709a323aef0dd14e4c4c31fffb7adca7db2cfffef6a6bfb4c745b89"
+    "skills-disabled.json": "047cc3c2eaa1331232f726fed7dc06810fe24acd83f5fe5c07c3f4e2a691cd69",
+    "skills-disabled.webp": "956193a05ea890aa977395abd1fbb1d34c7300eed8757e21e28fbbd045ba69f0",
+    "skills.json": "2b574f280e3dbf6090392ea3e615e96524fd4f32e0893cd7354a58ab5b97e2ac",
+    "skills.webp": "776d36e936e8b4fc2583b6a35376d24aeed3abc2dcc8b2c0dd7321b1d00d0e06"
   }
 }

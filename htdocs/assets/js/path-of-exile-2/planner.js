@@ -4,7 +4,7 @@
 // the expected one. TypeScript cannot resolve a query-string specifier, so the
 // namespaces are cast to the unversioned modules' types below.
 // @ts-ignore
-import * as treeData from './tree-data.js?v=e88a797f3dce';
+import * as treeData from './tree-data.js?v=2dec32b83a6c';
 // @ts-ignore
 import * as optimizer from './optimizer.js?v=a6b98e12335a';
 // @ts-ignore
@@ -14,7 +14,7 @@ import * as buildCode from './build-code.js?v=02a4b54f54ec';
 // @ts-ignore
 import * as inventoryModule from './inventory.js?v=710599b204ac';
 // @ts-ignore
-import * as treeArt from './tree-art.js?v=f3d660112b74';
+import * as treeArt from './tree-art.js?v=5ab9dbccb9e6';
 
 const { loadTree, buildAllocationModel, summarizeRouteBonuses } = /** @type {typeof import('./tree-data.js')} */ (treeData);
 const { findMinimalRoute, findConnection } = /** @type {typeof import('./optimizer.js')} */ (optimizer);
@@ -43,7 +43,7 @@ const FRAME_STATES = {
 };
 
 // Ordinary passive-point budget behind the character-level estimate. The
-// pinned GGG export (0.5.5) describes tree topology only and carries no reward
+// pinned GGG export (1.0.0) describes tree topology only and carries no reward
 // accounting, so these figures follow the 0.5-era community wiki
 // (poe2wiki.net: Passive_skill_tree, Quest_rewards): one passive point per
 // level gained (none at level 1, level cap 100) plus twelve 2-point campaign

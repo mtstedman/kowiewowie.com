@@ -29,8 +29,8 @@ test('normalizeTree takes version and source only from the caller', () => {
   const unversioned = normalizeTree(freshRaw());
   assert.equal(unversioned.version, null);
   assert.equal(unversioned.source, null);
-  const versioned = normalizeTree(freshRaw(), { version: '0.5.5', url: 'https://example.test/data.json', commit: 'abc' });
-  assert.equal(versioned.version, '0.5.5');
+  const versioned = normalizeTree(freshRaw(), { version: '1.0.0', url: 'https://example.test/data.json', commit: 'abc' });
+  assert.equal(versioned.version, '1.0.0');
   assert.deepEqual(versioned.source, { url: 'https://example.test/data.json', commit: 'abc' });
   assert.throws(() => normalizeTree(freshRaw(), { version: '', url: '', commit: '' }), TREE_ERROR);
 });
@@ -81,10 +81,20 @@ test('the installed export normalizes and skips exactly the two dangling Druid o
   const dangling = danglingPairs(raw);
   assert.equal(dangling.length, 2);
   assert.ok(dangling.every((pair) => pair.owner === 'Druid'));
-  assert.ok(dangling.some((pair) => pair.key === '19680'));
+  assert.deepEqual(dangling.map((pair) => pair.key).sort(), ['19680', '55194']);
 
   const data = normalizeTree(raw);
-  assert.ok(data.classes.length > 0);
+  assert.equal(data.nodes.length, 5592);
+  assert.equal(data.edges.length, 6606);
+  assert.equal(data.classes.length, 10);
+  assert.deepEqual(
+    data.classes.find((option) => option.id === 'Duelist')?.ascendancies,
+    [{ id: 'Duelist1', name: 'Master at Arms' }, { id: 'Duelist2', name: 'Knight' }],
+  );
+  assert.deepEqual(
+    data.classes.find((option) => option.id === 'Shadow')?.ascendancies,
+    [{ id: 'Shadow1', name: 'Assassin' }, { id: 'Shadow2', name: 'Infiltrator' }],
+  );
   assert.ok(data.classes.some((option) => option.id === 'Druid'));
   assert.equal(data.skippedOverridePairs, 2);
   assert.ok(Number.isInteger(data.skippedOverridePairs));
@@ -172,10 +182,11 @@ test('a malformed or root overridePairs key still throws', () => {
   }
 });
 
-test('an edge to a missing node still throws', () => {
+test('a connection geometry record to a missing node still throws', () => {
   const raw = freshRaw();
   const [existingId] = Object.keys(raw.nodes).filter((key) => key !== 'root');
-  raw.edges.push({ from: Number(existingId), to: Number(unusedId(raw.nodes)) });
+  const node = raw.nodes[existingId];
+  node.connections = [...(Array.isArray(node.connections) ? node.connections : []), { to: unusedId(raw.nodes), orbit: 0 }];
   assert.throws(() => normalizeTree(raw), TREE_ERROR);
 });
 
@@ -839,9 +850,11 @@ test('inventory estimate uses equipped defenses and only the equipped main-hand 
 
 test('pinned Armour and Physical Damage wording produces the documented estimates', () => {
   const armourNode = bonusData.nodes.find((node) => node.stats.includes('20% increased [Armour]'));
-  const physicalNode = bonusData.nodes.find((node) => node.stats.includes('12% increased [Physical] Damage'));
+  const physicalNode = bonusData.nodes.find((node) => (
+    node.stats.includes('12% increased [Physical] Damage') && node.stats.includes('12% increased [Lightning] Damage')
+  ));
   assert.ok(armourNode, 'pinned export contains 20% increased Armour');
-  assert.ok(physicalNode, 'pinned export contains 12% increased Physical Damage');
+  assert.ok(physicalNode, 'pinned export contains combined 12% Physical and Lightning Damage');
   const inventory = normalizeInventory([
     weaponItem(),
     inventoryItem('body_armour', { armour: 1000 }),

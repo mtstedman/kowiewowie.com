@@ -22,7 +22,7 @@ use Throwable;
 final class Poe2TreeImporter
 {
     /** Bump when the stored rows change for the same export, so deploys re-import it. */
-    public const IMPORTER_REVISION = 1;
+    public const IMPORTER_REVISION = 3;
 
     private const ROOT_KEY = 'root';
     private const NODE_KEY_PATTERN = '/\A(?:0|[1-9][0-9]{0,9})\z/';
@@ -185,8 +185,8 @@ final class Poe2TreeImporter
             throw $this->error('"nodes" must be an object keyed by node ID.');
         }
         $rawEdges = $export->edges ?? null;
-        if (!is_array($rawEdges)) {
-            throw $this->error('"edges" must be an array.');
+        if ($rawEdges !== null && !is_array($rawEdges)) {
+            throw $this->error('"edges" must be an array when present.');
         }
         $rawClasses = $export->classes ?? null;
         if (!is_array($rawClasses)) {
@@ -289,6 +289,33 @@ final class Poe2TreeImporter
             }
         }
 
+        // Variant effects live in skillOverrides rather than the node graph. A
+        // node gated on one cannot be allocated until the planner models the
+        // per-node choice, so preserve it as a non-allocatable node kind.
+        $variantEffectIds = [];
+        foreach ($nodesById as $nodeId => $node) {
+            if (($node->isMultipleChoiceVariant ?? null) !== true) {
+                continue;
+            }
+            $effects = $node->variantEffects ?? null;
+            if (!is_array($effects) || $effects === []) {
+                throw $this->error("node {$nodeId} \"variantEffects\" must be a non-empty array.");
+            }
+            foreach (array_values($effects) as $effectIndex => $effect) {
+                if (!$effect instanceof stdClass) {
+                    throw $this->error("node {$nodeId} \"variantEffects\" entry #{$effectIndex} must be an object.");
+                }
+                $effectValue = $effect->effect ?? null;
+                $effectId = is_int($effectValue) || is_string($effectValue)
+                    ? $this->readId((string) $effectValue, "node {$nodeId} \"variantEffects\" entry #{$effectIndex}")
+                    : null;
+                if ($effectId === null || !isset($overrideIds[$effectId])) {
+                    throw $this->error("node {$nodeId} \"variantEffects\" entry #{$effectIndex} references a missing skill override.");
+                }
+                $variantEffectIds[$effectId] = true;
+            }
+        }
+
         // ---- Nodes ----------------------------------------------------------------
         $nodes = [];
         $unlocks = [];
@@ -341,6 +368,13 @@ final class Poe2TreeImporter
                     throw $this->error("{$context} \"unlockConstraint.nodes\" must be an array.");
                 }
                 foreach (array_values($required) as $position => $value) {
+                    $requiredId = is_int($value) || is_string($value)
+                        ? $this->readId((string) $value, "{$context} \"unlockConstraint\"")
+                        : null;
+                    if ($requiredId !== null && isset($variantEffectIds[$requiredId])) {
+                        $kind = 'mastery';
+                        continue;
+                    }
                     $unlocks[] = [
                         'node_id' => $nodeId,
                         'position' => $position,
@@ -391,6 +425,83 @@ final class Poe2TreeImporter
         }
 
         // ---- Edges: the official connection list, minus the synthetic root --------
+        // Older exports carry a top-level edges array. Export 1.0.0 carries the
+        // same ordered connectivity in each node's out list, with optional arc
+        // geometry in connections.
+        if ($rawEdges === null) {
+            $rawEdges = [];
+            $edgeNodes = get_object_vars($rawNodes);
+            uksort($edgeNodes, static function (int|string $left, int|string $right): int {
+                $left = (string) $left;
+                $right = (string) $right;
+                if ($left === self::ROOT_KEY) {
+                    return $right === self::ROOT_KEY ? 0 : 1;
+                }
+                if ($right === self::ROOT_KEY) {
+                    return -1;
+                }
+                return (int) $left <=> (int) $right;
+            });
+            foreach ($edgeNodes as $fromKey => $node) {
+                $fromKey = (string) $fromKey;
+                $context = $fromKey === self::ROOT_KEY ? 'synthetic root' : "node {$fromKey}";
+                $out = $node->out ?? [];
+                if (!is_array($out)) {
+                    throw $this->error("{$context} \"out\" must be an array.");
+                }
+                $outIds = [];
+                foreach ($out as $value) {
+                    $outIds[] = $this->nodeRef($value, $nodesById, "{$context} \"out\"");
+                }
+                $incoming = $node->in ?? [];
+                if (!is_array($incoming)) {
+                    throw $this->error("{$context} \"in\" must be an array.");
+                }
+                foreach ($incoming as $value) {
+                    $this->nodeRef($value, $nodesById, "{$context} \"in\"");
+                }
+
+                $connections = $node->connections ?? [];
+                if (!is_array($connections)) {
+                    throw $this->error("{$context} \"connections\" must be an array.");
+                }
+                $connectionByTo = [];
+                foreach (array_values($connections) as $connectionIndex => $connection) {
+                    if (!$connection instanceof stdClass) {
+                        throw $this->error("{$context} \"connections\" entry #{$connectionIndex} must be an object.");
+                    }
+                    $to = $this->nodeRef(
+                        $connection->to ?? null,
+                        $nodesById,
+                        "{$context} \"connections\" entry #{$connectionIndex} \"to\""
+                    );
+                    if (!in_array($to, $outIds, true)) {
+                        throw $this->error("{$context} \"connections\" entry #{$connectionIndex} targets node {$to}, which is not listed in \"out\".");
+                    }
+                    if (isset($connectionByTo[$to])) {
+                        throw $this->error("{$context} has more than one \"connections\" entry for node {$to}.");
+                    }
+                    $connectionByTo[$to] = $connection;
+                }
+
+                $from = $fromKey === self::ROOT_KEY
+                    ? self::ROOT_KEY
+                    : $this->readId($fromKey, "node key {$fromKey}");
+                foreach ($outIds as $to) {
+                    $connection = $connectionByTo[$to] ?? null;
+                    $edge = (object) ['from' => $from, 'to' => $to];
+                    if ($connection instanceof stdClass) {
+                        foreach (['orbit', 'orbitX', 'orbitY'] as $field) {
+                            if (property_exists($connection, $field)) {
+                                $edge->{$field} = $connection->{$field};
+                            }
+                        }
+                    }
+                    $rawEdges[] = $edge;
+                }
+            }
+        }
+
         $edges = [];
         foreach (array_values($rawEdges) as $edgeIndex => $edge) {
             if (!$edge instanceof stdClass) {

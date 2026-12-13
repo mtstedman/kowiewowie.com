@@ -34,8 +34,9 @@
  *
  * edgeArcs is index-aligned with edges; null denotes a straight connection.
  * PassiveNode.kind is one of: 'classStart', 'ascendancyStart', 'keystone',
- * 'notable', 'jewelSocket', 'small', 'mastery' (image-only cluster art, never
- * allocatable) or 'placeholder' (unreleased node exported with `"id": null`).
+ * 'notable', 'jewelSocket', 'small', 'mastery' (image-only cluster art or a
+ * node gated by an unmodelled variant, never allocatable), or 'placeholder'
+ * (unreleased node exported with `"id": null`).
  */
 
 // The export carries no version field of its own; the API reports the pinned
@@ -53,6 +54,8 @@ const NODE_KEY_PATTERN = /^(?:0|[1-9][0-9]*)$/;
 // affected nodes are listed by the export itself in `keystonesInRadius`.
 const DISCONNECTED_ALLOCATION_PATTERN =
   /Passive Skills in \S+ Radius of allocated Keystone Passive Skills can be allocated without being connected to your tree/i;
+const WEAPON_SET_FREE_CHOICE_PATTERN =
+  /Select 1 free Weapon Mastery for each \[WeaponSets\|Weapon Set\]/;
 
 const STEP_OK = 0;
 const STEP_NEEDS_PREREQUISITE = 1;
@@ -122,7 +125,7 @@ function analyzeRaw(raw) {
 
   const rawNodes = raw.nodes;
   if (!isRecord(rawNodes)) fail('"nodes" must be an object keyed by node ID.');
-  if (!Array.isArray(raw.edges)) fail('"edges" must be an array.');
+  if (raw.edges !== undefined && raw.edges !== null && !Array.isArray(raw.edges)) fail('"edges" must be an array when present.');
   if (!Array.isArray(raw.classes)) fail('"classes" must be an array.');
   const skillOverrides = raw.skillOverrides === undefined || raw.skillOverrides === null ? {} : raw.skillOverrides;
   if (!isRecord(skillOverrides)) fail('"skillOverrides" must be an object keyed by override ID.');
@@ -142,6 +145,7 @@ function analyzeRaw(raw) {
   const startByClassIndex = new Map();
   const ascendancyStartById = new Map();
   const ascendanciesWithNodes = new Set();
+  const variantEffectIds = new Set();
 
   for (const [key, rawNode] of Object.entries(rawNodes)) {
     if (!isRecord(rawNode)) fail(`node ${describe(key)} must be an object.`);
@@ -183,6 +187,29 @@ function analyzeRaw(raw) {
     };
     nodes.push(node);
     nodeById.set(key, node);
+
+    if (rawNode.isMultipleChoiceVariant === true) {
+      if (!Array.isArray(rawNode.variantEffects) || rawNode.variantEffects.length === 0) {
+        fail(`node ${key} "variantEffects" must be a non-empty array.`);
+      }
+      for (const [effectIndex, effect] of rawNode.variantEffects.entries()) {
+        if (!isRecord(effect)) fail(`node ${key} "variantEffects" entry #${effectIndex} must be an object.`);
+        const effectId = typeof effect.effect === 'string' || Number.isInteger(effect.effect) ? String(effect.effect) : null;
+        if (effectId === null || !NODE_KEY_PATTERN.test(effectId) || !hasOwn(skillOverrides, effectId)) {
+          fail(`node ${key} "variantEffects" entry #${effectIndex} references missing skill override ${describe(effect.effect)}.`);
+        }
+        let override = skillOverrides[effectId];
+        if (Array.isArray(override)) [override] = override;
+        if (!isRecord(override)) fail(`"skillOverrides" entry ${effectId} must be an object.`);
+        if (override.name !== undefined && override.name !== null && typeof override.name !== 'string') {
+          fail(`"skillOverrides" entry ${effectId} has a malformed name ${describe(override.name)}.`);
+        }
+        if (override.stats !== undefined && override.stats !== null) {
+          readStringList(override.stats, `"skillOverrides" entry ${effectId} "stats"`);
+        }
+        variantEffectIds.add(effectId);
+      }
+    }
 
     if (rawNode.classStartIndex !== undefined && rawNode.classStartIndex !== null) {
       if (!Array.isArray(rawNode.classStartIndex)) fail(`node ${key} "classStartIndex" must be an array.`);
@@ -307,14 +334,19 @@ function analyzeRaw(raw) {
         }
         ascendancy = constraint.ascendancy;
       }
-      constraints.set(node.id, {
-        nodes: required.map((value) => {
-          const id = nodeRef(value, `node ${node.id} "unlockConstraint"`);
-          if (id === ROOT_KEY) fail(`node ${node.id} "unlockConstraint" references the synthetic root.`);
+      let variantLocked = false;
+      const requiredIds = required.map((value) => {
+        const id = typeof value === 'string' || Number.isInteger(value) ? String(value) : null;
+        if (id !== null && variantEffectIds.has(id)) {
+          variantLocked = true;
           return id;
-        }),
-        ascendancy,
+        }
+        const nodeId = nodeRef(value, `node ${node.id} "unlockConstraint"`);
+        if (nodeId === ROOT_KEY) fail(`node ${node.id} "unlockConstraint" references the synthetic root.`);
+        return nodeId;
       });
+      if (variantLocked) node.kind = 'mastery';
+      constraints.set(node.id, { nodes: requiredIds, ascendancy });
     }
 
     if (rawNode.keystonesInRadius !== undefined && rawNode.keystonesInRadius !== null) {
@@ -352,12 +384,41 @@ function analyzeRaw(raw) {
   }
 
   // ---- Edges: official connection list, minus the synthetic root -----------
+  // Older exports carry a top-level `edges` array. Export 1.0.0 carries the
+  // same ordered connectivity in each node's `out` list, with optional arc
+  // geometry in `connections`. Accept both shapes, validating every reference.
+  const rawEdges = Array.isArray(raw.edges) ? raw.edges : [];
+  if (!Array.isArray(raw.edges)) {
+    for (const [fromKey, rawNode] of Object.entries(rawNodes)) {
+      const context = fromKey === ROOT_KEY ? 'synthetic root' : `node ${fromKey}`;
+      const out = rawNode.out === undefined || rawNode.out === null ? [] : rawNode.out;
+      if (!Array.isArray(out)) fail(`${context} "out" must be an array.`);
+      const outIds = out.map((value) => nodeRef(value, `${context} "out"`));
+      const connectionByTo = new Map();
+      const connections = rawNode.connections === undefined || rawNode.connections === null ? [] : rawNode.connections;
+      if (!Array.isArray(connections)) fail(`${context} "connections" must be an array.`);
+      for (const [connectionIndex, connection] of connections.entries()) {
+        if (!isRecord(connection)) fail(`${context} "connections" entry #${connectionIndex} must be an object.`);
+        const to = nodeRef(connection.to, `${context} "connections" entry #${connectionIndex} "to"`);
+        if (!outIds.includes(to)) {
+          fail(`${context} "connections" entry #${connectionIndex} targets node ${to}, which is not listed in "out".`);
+        }
+        if (connectionByTo.has(to)) fail(`${context} has more than one "connections" entry for node ${to}.`);
+        connectionByTo.set(to, connection);
+      }
+      for (const to of outIds) {
+        const connection = connectionByTo.get(to);
+        rawEdges.push(connection ? { ...connection, from: fromKey, to } : { from: fromKey, to });
+      }
+    }
+  }
+
   /** @type {[string, string][]} */
   const edges = [];
   // Parallel to edges: geometry is optional and never changes connectivity.
   /** @type {(EdgeArc|null)[]} */
   const edgeArcs = [];
-  raw.edges.forEach((edge, edgeIndex) => {
+  rawEdges.forEach((edge, edgeIndex) => {
     if (!isRecord(edge)) fail(`edge #${edgeIndex} must be an object.`);
     const from = nodeRef(edge.from, `edge #${edgeIndex} "from"`);
     const to = nodeRef(edge.to, `edge #${edgeIndex} "to"`);
@@ -572,6 +633,17 @@ export function buildAllocationModel(data, classId, ascendancyId) {
       fail(`TreeData node ${describe(base && base.id)} does not exist in the export.`);
     }
     if (base.kind === 'placeholder' || base.kind === 'mastery') continue;
+    const rawNode = rawNodes[base.id];
+    if (rawNode.isFree === true) {
+      const adjacentIds = [];
+      for (const [from, to] of analysis.edges) {
+        if (from === base.id) adjacentIds.push(to);
+        else if (to === base.id) adjacentIds.push(from);
+      }
+      const parent = adjacentIds.length === 1 ? analysis.nodeById.get(adjacentIds[0]) : null;
+      const isWeaponSetChoice = parent && parent.stats.some((stat) => WEAPON_SET_FREE_CHOICE_PATTERN.test(stat));
+      if (isWeaponSetChoice) continue;
+    }
     if (base.domain === 'ascendancy') {
       if (base.ascendancyId !== hostAscendancyId) continue;
     } else if (base.kind === 'classStart' && base.id !== classInfo.startId) {
@@ -684,10 +756,10 @@ export function buildAllocationModel(data, classId, ascendancyId) {
     }
   }
 
-  // `isFree` is honoured only in the pattern verified in the pinned export: an
-  // ascendancy passive wired directly to its own ascendancy start. Such a node
-  // costs no point but is still an ordinary node (connected, prerequisites
-  // enforced, never an independent root). Any other use fails closed.
+  // Ordinary shared `isFree` passives are honoured only in the verified
+  // pattern: an ascendancy passive wired directly to its own ascendancy start.
+  // Export 1.0.0's seven free Master at Arms choices are weapon-set-specific
+  // and were excluded above. Any other use fails closed.
   const freeIds = new Set();
   for (const [id, node] of members) {
     if (rootSet.has(id) || rawNodes[id].isFree !== true) continue;
