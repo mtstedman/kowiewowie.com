@@ -13,3 +13,7 @@
 
 # Node tooling (typecheck)
 node_modules
+
+# Generated game cartridges live in the cartridge store (deploy/readme.md).
+# The trailing slash ignores a real directory and keeps the committed links.
+htdocs/games/*/cartridge/
