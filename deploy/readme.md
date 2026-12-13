@@ -94,3 +94,26 @@ php docs/postgres/db-version-minter.php --status
 
 `--status` does not apply the migration chain, although it can idempotently
 create the two migration metadata tables if they do not exist yet.
+
+## Cartridge store
+
+The translated game cartridges (about 560 MB of generated modules) are not in
+the repository. They live in `/var/www/wowiekowie.com/cartridges/<game>/`,
+beside the web root, and each `htdocs/games/<game>/cartridge` is a committed
+link to that directory. The site, the tests and the deployment all read the
+files through the link, at the same paths and URLs as before.
+
+`deploy.sh` syncs `htdocs/` with `--delete` but never touches the store, so a
+deployment cannot remove a cartridge. It stops before publishing if a link's
+target is missing.
+
+To add or replace a game's cartridge, build it into a scratch directory, then
+install it into the store and commit the link:
+
+```bash
+sudo rsync --archive --delete --chown=root:www-data --chmod=D755,F644 \
+    <built-cartridge-dir>/ /var/www/wowiekowie.com/cartridges/<game>/
+ln -s /var/www/wowiekowie.com/cartridges/<game> htdocs/games/<game>/cartridge
+```
+
+A real `cartridge/` directory in the working tree is ignored by Git.

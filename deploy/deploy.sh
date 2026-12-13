@@ -98,6 +98,17 @@ php "$release_dir/tests/public-ux-accessibility.php"
 php "$release_dir/tests/public-page-security.php"
 php "$release_dir/tests/deployment-revision.php"
 
+# Each game's cartridge/ is a link into the cartridge store, which lives beside
+# the web root so the htdocs sync below never deletes it. A link whose target is
+# missing would publish a game that cannot load.
+while IFS= read -r -d '' cartridge_link; do
+    if [[ ! -r "$cartridge_link/cartridge-manifest.json" ]]; then
+        printf 'Cartridge store is missing %s (expected at %s).\n' \
+            "${cartridge_link#"$release_dir/"}" "$(readlink "$cartridge_link")" >&2
+        exit 1
+    fi
+done < <(find "$release_dir/htdocs/games" -mindepth 2 -maxdepth 2 -name cartridge -type l -print0)
+
 # Cache-bust stylesheets by content so CSS edits never need a manual ?v= bump.
 "$NODE" "$release_dir/deploy/stamp-assets.mjs" "$release_dir/htdocs"
 
