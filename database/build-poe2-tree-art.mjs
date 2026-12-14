@@ -4,6 +4,7 @@
 // sheets themselves are served unmodified from htdocs/assets/img/path-of-exile-2/.
 //
 //   node database/build-poe2-tree-art.mjs          write the manifest
+//   node database/build-poe2-tree-art.mjs --stdout print the manifest without writing a file
 //   node database/build-poe2-tree-art.mjs --check  exit 1 when the committed manifest is stale
 
 import { createHash } from 'node:crypto';
@@ -181,7 +182,9 @@ export function buildTreeArt() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = buildTreeArt();
-  if (process.argv.includes('--check')) {
+  if (process.argv.includes('--stdout')) {
+    process.stdout.write(text);
+  } else if (process.argv.includes('--check')) {
     const current = readFileSync(MANIFEST_PATH, 'utf8');
     if (current !== text) {
       console.error('tree-art.js is stale; run node database/build-poe2-tree-art.mjs');
