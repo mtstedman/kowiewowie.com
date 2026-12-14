@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {TouchDPad,TouchButtons} from '../htdocs/games/arcade/nes-touch-dpad.mjs';
 
 class Node extends EventTarget{
@@ -58,6 +59,25 @@ function buttonsFixture(){
  const now=()=>[...held].map(n=>n?'B':'A').sort().join('+')||'none';
  return {element,a,b,now};
 }
+
+test('arcade face buttons stay small and close enough for one-thumb chords',()=>{
+ const css=readFileSync(new URL('../htdocs/games/arcade/arcade.css',import.meta.url),'utf8');
+ const caps=[...css.matchAll(/--face:(?:clamp\([^,]+,[^,]+,([\d.]+)rem\)|min\(([\d.]+)rem,)/g)].map(match=>Number(match[1]??match[2]));
+ assert.equal(caps.length,3,'All three arcade face-button layouts expose a cap');
+ const oldCaps=[4.25,4.25,4.75];
+ caps.forEach((cap,index)=>assert(cap<=oldCaps[index]*.8,`${cap}rem cap is at least 20% below ${oldCaps[index]}rem`));
+ const gap=Number(css.match(/\.touch-actions\{[^}]*gap:([\d.]+)rem/)?.[1]);
+ const snesGap=Number(css.match(/\.snes-view \.touch-actions\{[^}]*gap:([\d.]+)rem/)?.[1]);
+ const dosGap=Number(css.match(/\.dos-view \.touch-actions\{[^}]*gap:([\d.]+)rem/)?.[1]);
+ const stagger=Number(css.match(/\.touch-actions \[data-button="0"\]\{margin-bottom:([\d.]+)rem/)?.[1]);
+ assert(gap<.7&&snesGap<.6&&dosGap<.6&&stagger<1,'Face-button gaps and the NES stagger are reduced');
+ for(const diameter of caps){
+  assert(diameter+gap+stagger<=1.3*diameter,`NES midpoint reaches both ${diameter}rem buttons`);
+  assert(diameter+snesGap<=1.3*diameter,`SNES midpoint reaches both ${diameter}rem buttons`);
+  assert(diameter+dosGap<=1.3*diameter,`DOS midpoint reaches both ${diameter}rem buttons`);
+ }
+ assert.match(css,/--face:min\(3\.25rem,calc\(\(var\(--side\) - \.4rem\)\/2\)/,'Landscape sizing uses the reduced face-button gap');
+});
 
 test('face buttons roll under one thumb, the gap holds both and near misses find the closest button',()=>{
  const f=buttonsFixture();
