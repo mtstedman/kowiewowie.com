@@ -8,13 +8,17 @@ import {startArcadeServer} from './arcade-local-server.mjs';
 
 const site=await startArcadeServer(),browser=await chromium.launch({headless:true}),reports=[];
 const measure=page=>page.evaluate(()=>{
- const box=s=>{const e=document.querySelector(s),r=e?.getBoundingClientRect();return r?.width?{left:r.left,top:r.top,right:r.right,bottom:r.bottom}:null;};
- return {vw:innerWidth,vh:innerHeight,position:getComputedStyle(document.getElementById('player')).position,
-  frame:box('#surface .video-frame'),dpad:box('#surface .touch-dpad'),face:box('#surface .touch-actions'),menu:box('#surface .touch-menu button'),
-  buttons:[...document.querySelectorAll('#surface .touch-overlay button')].map(b=>b.getBoundingClientRect()).filter(r=>r.width).map(r=>({left:r.left,top:r.top,right:r.right,bottom:r.bottom}))};
+ const box=s=>{const e=document.querySelector(s),r=e?.getBoundingClientRect();return r?.width?{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}:null;};
+ const boxes=s=>[...document.querySelectorAll(s)].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>({left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}));
+ const player=document.getElementById('player');
+ return {vw:innerWidth,vh:innerHeight,position:getComputedStyle(player).position,windowScroll:{x:scrollX,y:scrollY},playerScroll:{x:player.scrollLeft,y:player.scrollTop},
+  frame:box('#surface .video-frame'),dpad:box('#surface .touch-dpad'),face:box('#surface .touch-actions'),overlay:box('#surface .touch-overlay'),menu:box('#surface .touch-menu button'),faces:boxes('#surface .touch-actions button'),
+  dash:[...player.querySelectorAll(':scope>.toolbar button')].filter(b=>{const s=getComputedStyle(b),r=b.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width&&r.height;}).map(b=>b.textContent.trim()),buttons:boxes('#surface .touch-overlay button')};
 });
 const inside=(m,b,what)=>assert(b&&b.left>=-.5&&b.top>=-.5&&b.right<=m.vw+.5&&b.bottom<=m.vh+.5,`${what} must be fully on screen: ${JSON.stringify(b)}`);
 const apart=(a,b,what)=>assert(a.right<=b.left+.5||b.right<=a.left+.5||a.bottom<=b.top+.5||b.bottom<=a.top+.5,`${what} overlap`);
+const capped=(m,what)=>{assert(m.dpad.width<=180.5,`${what}: d-pad exceeds 11.25rem`);assert(Math.max(...m.faces.map(b=>b.width))<=68.5,`${what}: face button exceeds 4.25rem`);assert(m.overlay.height<=256.5,`${what}: bottom controls exceed 16rem`);};
+const locked=async(page,expected,what)=>{await page.evaluate(()=>{scrollTo(80,800);const p=document.getElementById('player');p.scrollTo(80,800);});await page.waitForTimeout(100);const m=await measure(page);assert.deepEqual(m.windowScroll,expected,`${what}: window scroll is locked`);assert.deepEqual(m.playerScroll,{x:0,y:0},`${what}: player scroll is locked`);};
 async function play(viewport,id,touch=true){
  const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch}),page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(45000);
@@ -30,17 +34,26 @@ try{
   assert(m.dpad.right<=m.frame.left&&m.face.left>=m.frame.right,`${vw}x${vh} ${id}: d-pad and face buttons sit either side of the screen`);
   assert.deepEqual(errors,[]);reports.push({layout:'landscape',size:`${vw}x${vh}`,id,frame:Math.round(m.frame.right-m.frame.left)});await context.close();
  }
- for(const [vw,vh] of [[390,844],[320,568],[820,1180]])for(const id of ['megaman','super-mario-world','commander-keen']){
-  const {context,page,errors}=await play({width:vw,height:vh},id);
+ for(const [vw,vh] of [[390,844],[320,568],[768,1024]])for(const id of ['megaman','super-mario-world','commander-keen']){
+  const {context,page,errors}=await play({width:vw,height:vh},id);await page.evaluate(()=>scrollTo(0,0));const baseline=(await measure(page)).windowScroll;
   await page.locator('#bigger').click();await page.waitForTimeout(500);const m=await measure(page);
-  assert.equal(m.position,'fixed',`${vw}x${vh} ${id}: Make it bigger covers the screen`);
+  assert.equal(m.position,'fixed',`${vw}x${vh} ${id}: Make it bigger covers the screen`);assert.deepEqual(m.dash,['Exit fullscreen'],`${vw}x${vh} ${id}: handheld dash has one exit action`);
   inside(m,m.frame,`${vw}x${vh} ${id} handheld screen`);for(const b of m.buttons){inside(m,b,`${vw}x${vh} ${id} handheld control`);apart(b,m.frame,`${vw}x${vh} ${id}: a control and the screen`);}
   assert(m.dpad.top>=m.frame.bottom&&m.face.top>=m.frame.bottom,`${vw}x${vh} ${id}: the controller sits below the screen`);
-  assert(m.vh-Math.max(...m.buttons.map(b=>b.bottom))<48,`${vw}x${vh} ${id}: the controller sits along the bottom edge`);
-  apart(m.dpad,m.face,`${vw}x${vh} ${id}: d-pad and face buttons`);
-  await page.locator('#bigger').click();await page.waitForTimeout(300);
-  assert.notEqual((await measure(page)).position,'fixed',`${vw}x${vh} ${id}: Make it smaller returns to the page`);
-  assert.deepEqual(errors,[]);reports.push({layout:'handheld',size:`${vw}x${vh}`,id,frame:Math.round(m.frame.right-m.frame.left)});await context.close();
+  assert(m.vh-Math.max(...m.buttons.map(b=>b.bottom))<48,`${vw}x${vh} ${id}: the controller sits along the bottom edge`);capped(m,`${vw}x${vh} ${id}`);
+  apart(m.dpad,m.face,`${vw}x${vh} ${id}: d-pad and face buttons`);await locked(page,m.windowScroll,`${vw}x${vh} ${id} handheld`);
+  await page.locator('#bigger').focus();await page.keyboard.press('Enter');await page.waitForTimeout(300);const restored=await measure(page);
+  assert.notEqual(restored.position,'fixed',`${vw}x${vh} ${id}: Exit fullscreen returns to the page`);assert(restored.dash.includes('Make it bigger'),`${vw}x${vh} ${id}: ordinary dash is restored`);assert.deepEqual(restored.windowScroll,baseline,`${vw}x${vh} ${id}: prior scroll position is restored`);
+  await page.evaluate(()=>scrollTo(0,100));assert((await measure(page)).windowScroll.y>0,`${vw}x${vh} ${id}: page scrolling is restored`);
+  assert.deepEqual(errors,[]);reports.push({layout:'handheld',size:`${vw}x${vh}`,id,frame:Math.round(m.frame.right-m.frame.left),pad:Math.round(m.dpad.width)});await context.close();
+ }
+ assert(reports.some(r=>r.layout==='handheld'&&r.size==='768x1024'&&r.pad>=179),'tablet layout reaches the d-pad cap');
+ assert(reports.some(r=>r.layout==='handheld'&&r.size==='320x568'&&r.pad<179),'small phone controls shrink below the d-pad cap');
+ {
+  const {context,page,errors}=await play({width:390,height:844},'megaman');await page.evaluate(()=>scrollTo(0,0));await page.locator('#bigger').click();await page.waitForFunction(()=>document.body.dataset.expanded==='true');
+  await page.setViewportSize({width:844,height:390});await page.waitForFunction(()=>document.body.dataset.expanded==='false');const m=await measure(page);
+  assert(!m.dash.includes('Exit fullscreen'),'portrait-to-landscape resize restores ordinary dash labels');inside(m,m.frame,'resized landscape screen');for(const b of m.buttons)inside(m,b,'resized landscape control');
+  assert.deepEqual(errors,[]);reports.push({layout:'portrait resize exit',size:'844x390'});await context.close();
  }
  {
   // Touch-only Keen: Space and Enter through the title and menus, walk the map, Jump enters a level.
@@ -66,8 +79,19 @@ try{
   assert(await page.evaluate(()=>[...document.querySelectorAll('#surface .touch-overlay button')].every(b=>b.disabled)),'Pausing turns the controller off');
   assert.deepEqual(errors,[]);reports.push({layout:'touch play',id:'commander-keen',enteredLevel:true});await context.close();
  }
+ {
+  const {context,page,errors}=await play({width:390,height:844},'megaman');await page.evaluate(()=>scrollTo(0,0));await page.locator('#details>summary').click();const nativeScroll=(await measure(page)).windowScroll;
+  await page.locator('#fullscreen').click();await page.waitForFunction(()=>document.fullscreenElement?.id==='player');await page.waitForTimeout(300);let m=await measure(page);
+  assert.deepEqual(m.dash,['Exit fullscreen'],'native fullscreen dash has one exit action');capped(m,'native fullscreen');await locked(page,m.windowScroll,'native fullscreen');
+  await page.locator('#bigger').focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>!document.fullscreenElement);assert.equal((await page.locator('#bigger').textContent()).trim(),'Make it bigger','visible exit restores its label');assert.deepEqual((await measure(page)).windowScroll,nativeScroll,'visible native exit preserves page scroll');
+  await page.locator('#fullscreen').click();await page.waitForFunction(()=>document.fullscreenElement?.id==='player');await page.setViewportSize({width:844,height:390});await page.waitForTimeout(300);m=await measure(page);
+  assert.deepEqual(m.dash,['Exit fullscreen'],'native fullscreen resize keeps the exit action synchronized');inside(m,m.frame,'native fullscreen landscape screen');for(const b of m.buttons)inside(m,b,'native fullscreen landscape control');
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.fullscreenElement);m=await measure(page);
+  assert(!m.dash.includes('Exit fullscreen'),'browser fullscreen exit restores the ordinary dash');await page.evaluate(()=>scrollTo(0,100));assert((await measure(page)).windowScroll.y>0,'browser fullscreen exit restores page scrolling');
+  assert.deepEqual(errors,[]);reports.push({layout:'native fullscreen',size:'390x844'});await context.close();
+ }
  const {context,page}=await play({width:1280,height:800},'megaman',false);
  await page.locator('#bigger').click();await page.waitForTimeout(300);
- assert.notEqual((await measure(page)).position,'fixed','Make it bigger with a mouse keeps the page layout');await context.close();
+ assert.notEqual((await measure(page)).position,'fixed','Make it bigger with a mouse keeps the page layout');assert.equal((await page.locator('#bigger').textContent()).trim(),'Make it smaller','desktop expanded control is preserved');await context.close();
  console.log(JSON.stringify({passed:true,reports}));
 }finally{await browser.close();await site.close();}
