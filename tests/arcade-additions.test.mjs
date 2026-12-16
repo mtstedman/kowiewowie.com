@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {verifyPackage} from '../htdocs/games/arcade/package-contract.mjs';
 import {verifiedBytes} from '../htdocs/games/arcade/dos-adapter.mjs';
 import {createSharing} from '../htdocs/games/arcade/sharing.mjs';
+import {maintenanceHead,releasePriorView} from './shared-engine-history.mjs';
 import {isolationHeaders} from './arcade-local-server.mjs';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url)),json=p=>JSON.parse(read(p)),sha=b=>createHash('sha256').update(b).digest('hex');
 const rows=json('htdocs/games/arcade/catalog.json');
@@ -18,12 +19,34 @@ function baselineView(url,bytes){
  for(const from of reviewedSinceBaseline)if(c.moduleGraph?.[from])c.moduleGraph[from]=c.moduleGraph[from].filter(e=>!reviewedSinceBaseline.has(e.target));
  return Buffer.from(JSON.stringify(c)+(text.endsWith('\n')?'\n':''));
 }
+// Authenticate the UI that shipped with the baseline through the maintenance chain.
+// Current packages must still include the UI and authenticate its live bytes below.
+function historicalUiPins(){
+ releasePriorView(); // Verifies every receipt and each before/after pair.
+ const pins=new Map();
+ for(let head=maintenanceHead;head;){
+  const receipt=json(head.path),change=receipt.changes['htdocs/games/arcade/ui.mjs'];
+  if(change)pins.set(change.before.sha256,change.before);
+  head=receipt.previous;
+ }
+ return pins;
+}
 test('previous games retain their content and capabilities across the reviewed sharing-shell update',async()=>{
+ const priorUi=historicalUiPins();
  for(const old of json('tests/fixtures/arcade-additions-baseline.json')){
   const row=rows.find(r=>r.id===old.id);assert.equal(row.manifest,old.manifest);
   const p=await verifyPackage(json('htdocs'+row.manifest),row.artifactDigest);
   assert.deepEqual(p.capabilities,old.capabilities);
-  for(const[url,pin]of Object.entries(old.files)){if(reviewedSinceBaseline.has(url))continue;if(url.endsWith('/composition.json')){const b=baselineView(url,read('htdocs'+url));assert.deepEqual({bytes:b.length,sha256:sha(b)},pin,url);continue;}assert.deepEqual(p.files[url],pin,url);}
+  for(const[url,pin]of Object.entries(old.files)){
+   if(url==='/games/arcade/ui.mjs'){assert(p.files[url]);assert.deepEqual(priorUi.get(pin.sha256),pin,url);continue;}
+   if(reviewedSinceBaseline.has(url))continue;
+   if(url.endsWith('/composition.json')){
+    const b=baselineView(url,read('htdocs'+url));
+    assert.deepEqual({bytes:b.length,sha256:sha(b)},pin,url);
+    continue;
+   }
+   assert.deepEqual(p.files[url],pin,url);
+  }
   for(const[url,pin]of Object.entries(p.files)){const b=read('htdocs'+url);assert.equal(b.length,pin.bytes,url);assert.equal(sha(b),pin.sha256,url);}
  }
 });

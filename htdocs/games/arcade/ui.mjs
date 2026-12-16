@@ -3,7 +3,7 @@ import {loadCatalog,importAdapter,playDescription,insist} from './package.mjs';
 import {GameHost} from './host.mjs';
 import {createSharing} from './sharing.mjs';
 const sharing=createSharing();
-const $=id=>document.getElementById(id),portraitFullscreen=matchMedia('(orientation:portrait) and (pointer:coarse)');let catalog,host,library,screen='library',changeSession=null,selected=null,lastPackage=null,navigation=0,pending=false,suspended=false,touchChanged=false,guestTouch=false,portraitExpanded=false,expandedScroll=null,teardown=Promise.resolve();
+const $=id=>document.getElementById(id),portraitFullscreen=matchMedia('(orientation:portrait) and (pointer:coarse)');let catalog,host,library,screen='library',changeSession=null,selected=null,lastPackage=null,navigation=0,pending=false,suspended=false,touchChanged=false,guestTouch=false,portraitExpanded=false,expandedScroll=null,nativeScroll=null,teardown=Promise.resolve();
 const fail=e=>{const message='This game could not be opened. Try another cartridge.';$('player-state').textContent=message;$('navigation-status').textContent=message;const receiver=document.querySelector('[data-shared-receiver-status]');if(receiver)receiver.textContent='Shared game unavailable. Return to the library or use a fresh invitation.';};
 function syncPresentation(){const native=document.fullscreenElement===$('player'),expanded=document.body.dataset.expanded==='true',fullscreen=native||expanded&&portraitFullscreen.matches;$('fullscreen').textContent=native?'Exit fullscreen':'Fullscreen';$('bigger').textContent=fullscreen?'Exit fullscreen':expanded?'Make it smaller':'Make it bigger';$('bigger').setAttribute('aria-pressed',String(native||expanded));}
 function setExpanded(expanded){if(expanded&&portraitFullscreen.matches&&!portraitExpanded){portraitExpanded=true;expandedScroll={x:scrollX,y:scrollY};}document.body.dataset.expanded=String(expanded);if(!expanded&&portraitExpanded){const position=expandedScroll;portraitExpanded=false;expandedScroll=null;if(position)scrollTo(position.x,position.y);}syncPresentation();}
@@ -89,7 +89,22 @@ try{
  $('select-game').addEventListener('click',e=>{if(e.detail===0&&!e.pointerType&&host.input({control:'select',source:selectSource,pressed:true}))setTimeout(()=>host.input({control:'select',source:selectSource,pressed:false}),80);});
  $('legacy-solo').addEventListener('click',()=>{const p=host.snapshot().package;if(p)void request(p.id);});
  $('invite-watch').addEventListener('click',()=>void host.invite('watch'));$('invite-play').addEventListener('click',()=>void host.invite('play'));
- $('fullscreen').disabled=typeof $('player').requestFullscreen!=='function';$('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement===$('player'))await document.exitFullscreen();else await $('player').requestFullscreen();}catch{fail('Fullscreen is unavailable in this browser.');}});document.addEventListener('fullscreenchange',syncPresentation);portraitFullscreen.addEventListener('change',e=>{if(!e.matches&&portraitExpanded){setExpanded(false);return;}if(e.matches&&document.body.dataset.expanded==='true'&&!portraitExpanded){portraitExpanded=true;expandedScroll={x:scrollX,y:scrollY};}syncPresentation();});syncPresentation();
+ $('fullscreen').disabled=typeof $('player').requestFullscreen!=='function';
+ $('fullscreen').addEventListener('click',async()=>{
+  try{
+   if(document.fullscreenElement===$('player'))return await document.exitFullscreen();
+   nativeScroll={left:scrollX,top:scrollY,behavior:'instant'};
+   await $('player').requestFullscreen();
+  }catch{
+   if(!document.fullscreenElement)nativeScroll=null;
+   fail('Fullscreen is unavailable in this browser.');
+  }
+ });
+ document.addEventListener('fullscreenchange',()=>{
+  syncPresentation();
+  if(!document.fullscreenElement&&nativeScroll){scrollTo(nativeScroll);nativeScroll=null;}
+ });
+ portraitFullscreen.addEventListener('change',e=>{if(!e.matches&&portraitExpanded){setExpanded(false);return;}if(e.matches&&document.body.dataset.expanded==='true'&&!portraitExpanded){portraitExpanded=true;expandedScroll={x:scrollX,y:scrollY};}syncPresentation();});syncPresentation();
  $('touch-mode').addEventListener('change',()=>{touchChanged=true;host.release('touch-mode');$('player').dataset.touch=$('touch-mode').value;});
  window.addEventListener('blur',()=>host.suspend('focus-loss'));document.addEventListener('visibilitychange',()=>{if(document.hidden)host.suspend('hidden');});
  window.addEventListener('pagehide',()=>{navigation++;pending=false;suspended=true;teardown=host.dispose('page-exit');teardown.catch(()=>{});});

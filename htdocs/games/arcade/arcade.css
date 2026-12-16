@@ -276,7 +276,7 @@ html:has(#player:fullscreen),html:has(#player:fullscreen) body{overflow:clip;ove
 @media (orientation:portrait) and (pointer:coarse){
  html:has(body[data-expanded=true] #player[data-state=playing]:not([hidden])),html:has(body[data-expanded=true] #player[data-state=playing]:not([hidden])) body{overflow:clip;overscroll-behavior:none}
  body[data-expanded=true] #player[data-state=playing]{position:fixed;inset:0;z-index:20;margin:0;border:0;border-radius:0;overflow:clip;overscroll-behavior:none}
- :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]{--menu-h:2.75rem;--ctl-gap:.75rem;--pad:clamp(8rem,44vw,11.25rem);--face:clamp(2.75rem,15vw,4.25rem);
+ :is(body[data-expanded=true] #player,#player:fullscreen)[data-state=playing]{--menu-h:2.75rem;--ctl-gap:.75rem;--pad:clamp(8rem,44vw,11.25rem);--face:clamp(2.75rem,15vw,3.6rem);
   --ctl:min(16rem,calc(var(--pad) + var(--ctl-gap) + var(--menu-h) + 1rem));
   --hh:calc(100dvh - max(.4rem,env(safe-area-inset-top)) - max(.5rem,env(safe-area-inset-bottom)));
   --screen-row:calc(var(--hh) - 3.4rem - var(--ctl));

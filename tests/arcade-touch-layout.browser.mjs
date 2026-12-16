@@ -2,11 +2,14 @@
 // Make it bigger on a phone held upright becomes a full-screen handheld with the controller
 // along the bottom. Every control stays on screen and clear of the game, for NES, SNES and DOS.
 // Commander Keen is then played with touch alone, from the title screen into a level.
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {startArcadeServer} from './arcade-local-server.mjs';
 
-const site=await startArcadeServer(),browser=await chromium.launch({headless:true}),reports=[];
+test('arcade touch gameplay, rotation and fullscreen exits',async()=>{
+const site=await startArcadeServer(),reports=[];
+let browser;
 const measure=page=>page.evaluate(()=>{
  const box=s=>{const e=document.querySelector(s),r=e?.getBoundingClientRect();return r?.width?{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}:null;};
  const boxes=s=>[...document.querySelectorAll(s)].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>({left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}));
@@ -17,7 +20,7 @@ const measure=page=>page.evaluate(()=>{
 });
 const inside=(m,b,what)=>assert(b&&b.left>=-.5&&b.top>=-.5&&b.right<=m.vw+.5&&b.bottom<=m.vh+.5,`${what} must be fully on screen: ${JSON.stringify(b)}`);
 const apart=(a,b,what)=>assert(a.right<=b.left+.5||b.right<=a.left+.5||a.bottom<=b.top+.5||b.bottom<=a.top+.5,`${what} overlap`);
-const capped=(m,what)=>{assert(m.dpad.width<=180.5,`${what}: d-pad exceeds 11.25rem`);assert(Math.max(...m.faces.map(b=>b.width))<=68.5,`${what}: face button exceeds 4.25rem`);assert(m.overlay.height<=256.5,`${what}: bottom controls exceed 16rem`);};
+const capped=(m,what)=>{assert(m.dpad.width<=180.5,`${what}: d-pad exceeds 11.25rem`);assert(Math.max(...m.faces.map(b=>b.width))<=58,`${what}: face button exceeds 3.6rem`);assert(m.overlay.height<=256.5,`${what}: bottom controls exceed 16rem`);};
 const locked=async(page,expected,what)=>{await page.evaluate(()=>{scrollTo(80,800);const p=document.getElementById('player');p.scrollTo(80,800);});await page.waitForTimeout(100);const m=await measure(page);assert.deepEqual(m.windowScroll,expected,`${what}: window scroll is locked`);assert.deepEqual(m.playerScroll,{x:0,y:0},`${what}: player scroll is locked`);};
 async function play(viewport,id,touch=true){
  const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch}),page=await context.newPage(),errors=[];
@@ -28,6 +31,7 @@ async function play(viewport,id,touch=true){
  return {context,page,errors};
 }
 try{
+ browser=await chromium.launch({headless:true});
  for(const [vw,vh] of [[844,390],[568,320]])for(const id of ['megaman','super-mario-world','commander-keen']){
   const {context,page,errors}=await play({width:vw,height:vh},id);await page.waitForTimeout(500);const m=await measure(page);
   inside(m,m.frame,`${vw}x${vh} ${id} landscape screen`);for(const b of m.buttons)inside(m,b,`${vw}x${vh} ${id} landscape control`);
@@ -80,13 +84,18 @@ try{
   assert.deepEqual(errors,[]);reports.push({layout:'touch play',id:'commander-keen',enteredLevel:true});await context.close();
  }
  {
-  const {context,page,errors}=await play({width:390,height:844},'megaman');await page.evaluate(()=>scrollTo(0,0));await page.locator('#details>summary').click();const nativeScroll=(await measure(page)).windowScroll;
+  const {context,page,errors}=await play({width:390,height:844},'megaman');await page.evaluate(()=>scrollTo(0,0));await page.locator('#details>summary').click();const nativeScroll=(await measure(page)).windowScroll;assert(nativeScroll.y>0,'exercise restoration from a scrolled page');
   await page.locator('#fullscreen').click();await page.waitForFunction(()=>document.fullscreenElement?.id==='player');await page.waitForTimeout(300);let m=await measure(page);
   assert.deepEqual(m.dash,['Exit fullscreen'],'native fullscreen dash has one exit action');capped(m,'native fullscreen');await locked(page,m.windowScroll,'native fullscreen');
-  await page.locator('#bigger').focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>!document.fullscreenElement);assert.equal((await page.locator('#bigger').textContent()).trim(),'Make it bigger','visible exit restores its label');assert.deepEqual((await measure(page)).windowScroll,nativeScroll,'visible native exit preserves page scroll');
-  await page.locator('#fullscreen').click();await page.waitForFunction(()=>document.fullscreenElement?.id==='player');await page.setViewportSize({width:844,height:390});await page.waitForTimeout(300);m=await measure(page);
+  await page.locator('#bigger').focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>!document.fullscreenElement&&document.getElementById('bigger').textContent==='Make it bigger');assert.equal((await page.locator('#bigger').textContent()).trim(),'Make it bigger','visible exit restores its label');assert.deepEqual((await measure(page)).windowScroll,nativeScroll,'visible native exit preserves page scroll');
+  await page.locator('#fullscreen').click();await page.waitForFunction(()=>document.fullscreenElement?.id==='player');
+  // Rotate the emulated device. Chromium rejects resizing the fullscreen window itself.
+  await (await context.newCDPSession(page)).send('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true});
+  await page.waitForFunction(()=>innerWidth===844&&innerHeight===390);m=await measure(page);
+  assert.equal(await page.evaluate(()=>document.fullscreenElement?.id),'player');
   assert.deepEqual(m.dash,['Exit fullscreen'],'native fullscreen resize keeps the exit action synchronized');inside(m,m.frame,'native fullscreen landscape screen');for(const b of m.buttons)inside(m,b,'native fullscreen landscape control');
-  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.fullscreenElement);m=await measure(page);
+  // Exit outside the app controls. Synthetic Escape keys never reach the browser chrome.
+  await page.evaluate(()=>document.exitFullscreen());await page.waitForFunction(()=>!document.fullscreenElement&&document.getElementById('bigger').textContent==='Make it bigger');m=await measure(page);
   assert(!m.dash.includes('Exit fullscreen'),'browser fullscreen exit restores the ordinary dash');await page.evaluate(()=>scrollTo(0,100));assert((await measure(page)).windowScroll.y>0,'browser fullscreen exit restores page scrolling');
   assert.deepEqual(errors,[]);reports.push({layout:'native fullscreen',size:'390x844'});await context.close();
  }
@@ -94,4 +103,5 @@ try{
  await page.locator('#bigger').click();await page.waitForTimeout(300);
  assert.notEqual((await measure(page)).position,'fixed','Make it bigger with a mouse keeps the page layout');assert.equal((await page.locator('#bigger').textContent()).trim(),'Make it smaller','desktop expanded control is preserved');await context.close();
  console.log(JSON.stringify({passed:true,reports}));
-}finally{await browser.close();await site.close();}
+}finally{await browser?.close();await site.close();}
+});

@@ -24,7 +24,8 @@ const changes={},newFiles={};
 for(const name of changed.filter(p=>!skip(p))){
  const file=path.join(root,name);if(!fs.existsSync(file)||!fs.statSync(file).isFile())throw Error('Deletion/non-file requires separate reviewed history handling: '+name);
  const before=git('show','HEAD:'+name),after=fs.readFileSync(file);if(before.equals(after))continue;
- const original=originals+'/'+name,dest=path.join(root,original);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,before,{flag:'wx'});
+ // Old code is authenticated data. Test discovery must never execute an archived script.
+ const original=originals+'/'+name+'.snapshot',dest=path.join(root,original);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,before,{flag:'wx'});
  changes[name]={before:pin(before),after:pin(after),original};
 }
 for(const name of added.filter(p=>!skip(p))){const f=path.join(root,name);if(fs.lstatSync(f).isSymbolicLink()||!fs.statSync(f).isFile())throw Error('Added file must be regular: '+name);newFiles[name]=pin(fs.readFileSync(f));}

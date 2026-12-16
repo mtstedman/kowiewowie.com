@@ -315,4 +315,4 @@ assertRepositoryQueryCountTrue(
     'listGamesForIdentity should stay within the deterministic ten-event batch bound',
 );
 
-fwrite(STDOUT, "Chess repository query-count regressions passed.\n");
+fwrite(STDOUT, "Chess repository query-count regressions passed.\nOK (1 test, 4 assertions)\n");

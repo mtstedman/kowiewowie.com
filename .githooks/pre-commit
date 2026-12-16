@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Posse stages its squash on the target branch in a temporary checkout.
+# A normal commit may have unstaged fixes, so always test the index alone.
+set -euo pipefail
+
+branch=$(git branch --show-current)
+[[ "$branch" == main ]] || exit 0
+
+tree=$(git write-tree)
+if git diff --quiet --no-renames HEAD "$tree" -- \
+    htdocs/games/arcade/ htdocs/games/netplay/ 'htdocs/games/*/game-package.json' \
+    'tests/arcade-*' tests/touch-controls.test.mjs tests/shared-engine-history.mjs \
+    'receipts/snes-site-history-*' maintenance/snes-site-originals/ \
+    maintenance/arcade-refresh-packages.mjs maintenance/snes-site-history.mjs \
+    package.json package-lock.json .githooks/pre-commit; then
+    exit 0
+else
+    status=$?
+    [[ "$status" == 1 ]] || exit "$status"
+fi
+
+candidate=$(mktemp -d)
+trap 'rm -rf -- "$candidate"' EXIT
+git archive "$tree" | tar -x -C "$candidate"
+report_failure() {
+    grep -m1 -E '^(✖ |not ok |Error:|AssertionError|npm error)' "$candidate/check.log" >&2 || true
+    tail -60 "$candidate/check.log" >&2
+    exit 1
+}
+trap report_failure ERR
+(
+    cd "$candidate"
+    npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
+    node --experimental-vm-modules --test tests/arcade-ui.test.mjs \
+        tests/arcade-additions.test.mjs tests/snes-site-packages.test.mjs tests/shared-engine-integration.test.mjs \
+        tests/touch-controls.test.mjs tests/arcade-guest-touch.test.mjs
+    node tests/arcade-touch-layout.browser.mjs
+) >"$candidate/check.log" 2>&1

@@ -117,3 +117,16 @@ ln -s /var/www/wowiekowie.com/cartridges/<game> htdocs/games/<game>/cartridge
 ```
 
 A real `cartridge/` directory in the working tree is ignored by Git.
+
+## Arcade checks before a main commit
+
+With `core.hooksPath=.githooks`, commits to `main` that touch the arcade shell,
+package manifests, or related checks verify a temporary archive of the staged
+tree. This also runs when Posse prepares a squash. The hook installs the locked
+Node dependencies in that archive and runs the package, history, guest and touch
+checks followed by the Chromium layout and gameplay test. Install the Playwright
+Chromium browser locally before merging arcade changes.
+
+A failed check stops the commit before automatic deployment. For a change to a
+pinned module, follow the package refresh and additive history steps in the
+repository README. Stage the generated files with the code and rerun the check.

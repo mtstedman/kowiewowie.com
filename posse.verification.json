@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "checks": [],
+  "unit_test_runners": [
+    {
+      "files": ["tests/arcade-touch-layout.browser.mjs"],
+      "runtime": "node",
+      "script": "tests/arcade-touch-layout.browser.mjs"
+    },
+    {
+      "files": ["tests/shared-engine-history.mjs"],
+      "runtime": "node",
+      "script": "tests/shared-engine-integration.test.mjs"
+    },
+    {
+      "files": ["tests/chess-repository-query-count.php"],
+      "runtime": "php",
+      "script": "tests/chess-repository-query-count.php"
+    }
+  ]
+}

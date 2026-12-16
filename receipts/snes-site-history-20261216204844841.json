@@ -1,0 +1,380 @@
+{
+  "format": "nes-engine-maintenance-history/1",
+  "reason": "Refresh arcade packages for guest touch, smaller face buttons and fullscreen controls. Run guest coverage in the release suite and store prior sources as non-executable snapshots.",
+  "previous": {
+    "path": "receipts/snes-site-history-20261206082903681.json",
+    "bytes": 4816,
+    "sha256": "96839a6073263c6bc8743af6b936f8d058b2def9fb8d5b1ba458ad3843d27912"
+  },
+  "changes": {
+    "htdocs/games/adventure-island-2/game-package.json": {
+      "before": {
+        "bytes": 16816,
+        "sha256": "21996a82e232621b87d9cb06ec02307d48cd8ab1e825ed4391a8fa6ba6886af5"
+      },
+      "after": {
+        "bytes": 16816,
+        "sha256": "09a5891005e64326841f5624e69b48c1896e7791b38c68d8338c99d88a2d9687"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/adventure-island-2/game-package.json.snapshot"
+    },
+    "htdocs/games/adventure-island-2/network-package.json": {
+      "before": {
+        "bytes": 1185,
+        "sha256": "f59ba6c95a8f6be790127369554e6ac7c639c3b1c1256253dc13100cc79c758f"
+      },
+      "after": {
+        "bytes": 1185,
+        "sha256": "544f03e4144e9c951e6375ecfcda3ed9ad009ebf234d5abce2c85b213af44fbf"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/adventure-island-2/network-package.json.snapshot"
+    },
+    "htdocs/games/arcade/catalog.json": {
+      "before": {
+        "bytes": 3216,
+        "sha256": "b89300afafbff66bf3b239f74db996d530700462adef7f8c220d66fd11de113f"
+      },
+      "after": {
+        "bytes": 3216,
+        "sha256": "7a4e1fb99da7e3530513e1f0b2da0d49567b914c1faa6227be23640e85c58a97"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/arcade/catalog.json.snapshot"
+    },
+    "htdocs/games/arcade/ui.mjs": {
+      "before": {
+        "bytes": 14276,
+        "sha256": "347ca26d9893fd9dc692cbacc4ea120ce522bf490404e8e7bab986f6116e5b56"
+      },
+      "after": {
+        "bytes": 15823,
+        "sha256": "e2f3a2c6d4733ab0d6fd55ec393fe1846d95c9156b4eef55376e863e97e5afe0"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/arcade/ui.mjs.snapshot"
+    },
+    "htdocs/games/bionic-commando/game-package.json": {
+      "before": {
+        "bytes": 14549,
+        "sha256": "c932a1354f0d6eb3f145f883c018949f313b8e5d42e1e8f8f0db94089152fce7"
+      },
+      "after": {
+        "bytes": 14549,
+        "sha256": "33ddbbd42ee7f1e4a7bbdfce51422c315754133c983222553337bd24b81c71a7"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/bionic-commando/game-package.json.snapshot"
+    },
+    "htdocs/games/castlevania-3/game-package.json": {
+      "before": {
+        "bytes": 27782,
+        "sha256": "a82413fc358faa6c13670ad41d1692ecc578690e119c57a3c0d6a5e9b6bc611b"
+      },
+      "after": {
+        "bytes": 27782,
+        "sha256": "f8f882976de51a43913f3571666841634e4fbb6d66706645b8d5662f3b6d6d81"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/castlevania-3/game-package.json.snapshot"
+    },
+    "htdocs/games/castlevania-test/game-package.json": {
+      "before": {
+        "bytes": 10041,
+        "sha256": "a130ae162afb1c880d2f769d735fa19af972f5f357ad41626cf1e90c76c8ee96"
+      },
+      "after": {
+        "bytes": 10041,
+        "sha256": "12ce0cc20db25c22d37fbd1d3c75dbee88c434f88d0aa256c660d372dd3d0655"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/castlevania-test/game-package.json.snapshot"
+    },
+    "htdocs/games/castlevania/game-package.json": {
+      "before": {
+        "bytes": 10289,
+        "sha256": "7672453fea32eeb440f3d3320b48ef692a9d3a31df0e737cef28774f80e82090"
+      },
+      "after": {
+        "bytes": 10289,
+        "sha256": "eb8d4d4d0da0e3d279e0134281de6ae202e978951c294286f62a1ea78c8ab644"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/castlevania/game-package.json.snapshot"
+    },
+    "htdocs/games/commander-keen/game-package.json": {
+      "before": {
+        "bytes": 3579,
+        "sha256": "7d526aa452b5113fc490bbca40fda86c8f7b281da143145bc683dcfe8803c07b"
+      },
+      "after": {
+        "bytes": 5813,
+        "sha256": "16bb667fa7763ee506b38b506e4d315c6d735a1e03aab5dbc7edefde30e904ff"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/commander-keen/game-package.json.snapshot"
+    },
+    "htdocs/games/contra/game-package.json": {
+      "before": {
+        "bytes": 12477,
+        "sha256": "efd8cbfbcb0b637490a261c1fe828fd426880579bb847eb295b5bad61ac54508"
+      },
+      "after": {
+        "bytes": 12477,
+        "sha256": "72e3d127c8a5c617d450ce2f3508f1cba7aa6e95a3ebd356194b587a3dd78784"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/contra/game-package.json.snapshot"
+    },
+    "htdocs/games/donkey-kong-country/game-package.json": {
+      "before": {
+        "bytes": 7255,
+        "sha256": "8ff59bdab099705972cc9d9034ac3db33a5500a851f2d4cdb3c73def16452c71"
+      },
+      "after": {
+        "bytes": 7255,
+        "sha256": "b880c1dde82a2c4431f0b7ebcae7f95149e3912c0d0353ee35c1eb08b6bbe2eb"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/donkey-kong-country/game-package.json.snapshot"
+    },
+    "htdocs/games/double-dragon-ii/game-package.json": {
+      "before": {
+        "bytes": 16922,
+        "sha256": "c795e8714decd9853fe95f04ec3bdc61544aa1f256b2e34333d1b480c9ea675e"
+      },
+      "after": {
+        "bytes": 16922,
+        "sha256": "12a722491202ca5eb21e8a03e4bc80faa4f970a122167b15a0ef9989d04ee4d6"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/double-dragon-ii/game-package.json.snapshot"
+    },
+    "htdocs/games/ikari-warriors/game-package.json": {
+      "before": {
+        "bytes": 10390,
+        "sha256": "cd8fe2475f9b8feab5f2f1570280933702642a0bd7cd9e091a9593ee995772f4"
+      },
+      "after": {
+        "bytes": 10390,
+        "sha256": "382d23629ad2bd73d173570c9c39269c1eecd25171e7e9714dcb3bab2681875c"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/ikari-warriors/game-package.json.snapshot"
+    },
+    "htdocs/games/megaman/game-package.json": {
+      "before": {
+        "bytes": 13640,
+        "sha256": "116e2540534b14a8466b3a96b0f831a18e798f5fe90cba86825a15af6cb248b1"
+      },
+      "after": {
+        "bytes": 13640,
+        "sha256": "0ffede2470721e7f2439bbad1ff18871b5942c289b4e73c1d01f8503aa911919"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/megaman/game-package.json.snapshot"
+    },
+    "htdocs/games/megaman/network-package.json": {
+      "before": {
+        "bytes": 1152,
+        "sha256": "54b5fa450451e40568b2e9ef53dadfbe5802ef98536aba9849342df4382dd15f"
+      },
+      "after": {
+        "bytes": 1152,
+        "sha256": "b38668884a21fb7c4caa0bf154cb80cf82b62d72b1d37a30799cf28723b9565d"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/megaman/network-package.json.snapshot"
+    },
+    "htdocs/games/metroid/game-package.json": {
+      "before": {
+        "bytes": 11736,
+        "sha256": "f2b5893ffe2d252f784d931b517def735abc25ab414d1897b006201ef5928209"
+      },
+      "after": {
+        "bytes": 11736,
+        "sha256": "45238d8ecfe8a68a0a9b33d7da32f95361b42d94a4ac232f948b90a8d7f0a377"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/metroid/game-package.json.snapshot"
+    },
+    "htdocs/games/mike-tysons-punch-out/game-package.json": {
+      "before": {
+        "bytes": 12642,
+        "sha256": "001d5b70a4c1578ae60379e8be2881828d8fbd6583aa84166160f5d512569afc"
+      },
+      "after": {
+        "bytes": 12642,
+        "sha256": "f57d08e6d20ed1dcd31d3bf3f9be89717c9a220b6911391fa4aac50bd3a3d6eb"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/mike-tysons-punch-out/game-package.json.snapshot"
+    },
+    "htdocs/games/netplay/catalog.json": {
+      "before": {
+        "bytes": 15702,
+        "sha256": "a4e6df6863741efbdcf37975a984969bffec52b7a2093e2327ad4c38d3172fdd"
+      },
+      "after": {
+        "bytes": 15702,
+        "sha256": "5d7387f0d4874e0318308139a2fff0388296823a7bca03a3d5643d0120c34d8c"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/netplay/catalog.json.snapshot"
+    },
+    "htdocs/games/shadowgate/game-package.json": {
+      "before": {
+        "bytes": 3154,
+        "sha256": "ca2a34c6e659dd34d611efb4a84823a4b1f57ee308576c4392c9bbb9b113cc74"
+      },
+      "after": {
+        "bytes": 5388,
+        "sha256": "bd3617479379dc0b8eafab960b7760d79bf4bd7ea836c20d6cca801a05c14bae"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/shadowgate/game-package.json.snapshot"
+    },
+    "htdocs/games/super-mario-bros-3/game-package.json": {
+      "before": {
+        "bytes": 23961,
+        "sha256": "e3d19136fb5cb79dd4f3ea7a699238184733c925cade33bf0aef512d2b28af30"
+      },
+      "after": {
+        "bytes": 23961,
+        "sha256": "52cb5314eb7eaae2cc8880adc3b4a32d07483ab110aed1d9dd8007a5c3506a04"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/super-mario-bros-3/game-package.json.snapshot"
+    },
+    "htdocs/games/super-mario-world/game-package.json": {
+      "before": {
+        "bytes": 7266,
+        "sha256": "49182188373ba3380bdbb951923056d39aaf8173a05b4f2a4d558a9521340794"
+      },
+      "after": {
+        "bytes": 7266,
+        "sha256": "c81db0817ee4dfef83488315fb1b6237cdf2c894247b20b565548da9177e457c"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/super-mario-world/game-package.json.snapshot"
+    },
+    "htdocs/games/the-guardian-legend/game-package.json": {
+      "before": {
+        "bytes": 12460,
+        "sha256": "865dcacfc129ea7a0b97fdb8a80d295dac57f86432cdfd317449c8add514d391"
+      },
+      "after": {
+        "bytes": 12460,
+        "sha256": "9060d4622f40d4f9f0356f596858511a1a567c7f9cf42e741eb38c7c5183cafa"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/the-guardian-legend/game-package.json.snapshot"
+    },
+    "htdocs/games/yo-noid/game-package.json": {
+      "before": {
+        "bytes": 11558,
+        "sha256": "5987871f71ea2362265714638dec8ab9f137233b6ca6874028ad49ceb280ad2d"
+      },
+      "after": {
+        "bytes": 11558,
+        "sha256": "b5a4bd6de8d54ed5d5588af3469596862e4431a6d16a58df1648a3e75708fca1"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/yo-noid/game-package.json.snapshot"
+    },
+    "htdocs/games/zelda-a-link-to-the-past/game-package.json": {
+      "before": {
+        "bytes": 7347,
+        "sha256": "5c84092ff8b0fa21c756bb340cc445c9731c04e440f96252fc8074123a7e5fe8"
+      },
+      "after": {
+        "bytes": 7347,
+        "sha256": "572888da4bfd03e693168f878d8272a190d03e0856a968858e1818bf295495c9"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/zelda-a-link-to-the-past/game-package.json.snapshot"
+    },
+    "htdocs/games/zelda/game-package.json": {
+      "before": {
+        "bytes": 12619,
+        "sha256": "f1ade42cc1386874501338bbfda45c575f1037710438204e2732a1f8abd06359"
+      },
+      "after": {
+        "bytes": 12619,
+        "sha256": "a2ab202717ffb2b18c9834c78e8fe5a7e0137ec2895b4e4775ca7d941c27fbdf"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/htdocs/games/zelda/game-package.json.snapshot"
+    },
+    "includes/api/classes/NetplayPolicy.php": {
+      "before": {
+        "bytes": 4128,
+        "sha256": "e9b430a9e0cfb638464916e34313f3eb3db4043e8602dec81b58492679396d58"
+      },
+      "after": {
+        "bytes": 4128,
+        "sha256": "e8c7fbb980fb5f991e38de5a259dccdfa61561a75b47c41f6f15968317e42e38"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/includes/api/classes/NetplayPolicy.php.snapshot"
+    },
+    "includes/api/classes/netplay-catalog.json": {
+      "before": {
+        "bytes": 15702,
+        "sha256": "a4e6df6863741efbdcf37975a984969bffec52b7a2093e2327ad4c38d3172fdd"
+      },
+      "after": {
+        "bytes": 15702,
+        "sha256": "5d7387f0d4874e0318308139a2fff0388296823a7bca03a3d5643d0120c34d8c"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/includes/api/classes/netplay-catalog.json.snapshot"
+    },
+    "maintenance/snes-site-history.mjs": {
+      "before": {
+        "bytes": 3169,
+        "sha256": "6b18635cfcbeaa266e6e9bbaab9a1a1a308067c418bf881f3417eef23bb5fa31"
+      },
+      "after": {
+        "bytes": 3271,
+        "sha256": "1852791b7470e67447405076f6bdfa0debd430b1915f6bc6cc9cc126ae1d436e"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/maintenance/snes-site-history.mjs.snapshot"
+    },
+    "package.json": {
+      "before": {
+        "bytes": 2203,
+        "sha256": "ca0d84363eb9b3a0a257af12a17e614f44b05578e745328fd4609d96afe2141c"
+      },
+      "after": {
+        "bytes": 2237,
+        "sha256": "7c135ea7a07a303aeb8314d6adf87220ce2e4f16f5281ea119777be3913b769f"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/package.json.snapshot"
+    },
+    "tests/arcade-additions.test.mjs": {
+      "before": {
+        "bytes": 6674,
+        "sha256": "0a278a827b62e41c4e76a52105784da7f668ae08a16804661c53a591bf90c0a7"
+      },
+      "after": {
+        "bytes": 7462,
+        "sha256": "239270d36fe0c3c72f9d0a8601b95e3a584094e58c7cc04427822950e1c09e50"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/tests/arcade-additions.test.mjs.snapshot"
+    },
+    "tests/arcade-runtime-source-pins.json": {
+      "before": {
+        "bytes": 279206,
+        "sha256": "5f2f47089f90c0c2b6e3496ec3c9f20747ae3c4423d06f7fa8d0c4a65e3eaf59"
+      },
+      "after": {
+        "bytes": 279206,
+        "sha256": "7034c63c17fde32af7399f30d0f59bce807ac917985695d35ab0e9050eb8322e"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/tests/arcade-runtime-source-pins.json.snapshot"
+    },
+    "tests/arcade-touch-layout.browser.mjs": {
+      "before": {
+        "bytes": 7253,
+        "sha256": "1a53e8d3c8f9ca85f05fd7baeb4e02c1e954fbd281d7714b14728c54afa1d2db"
+      },
+      "after": {
+        "bytes": 12778,
+        "sha256": "53c19e2286eebfb709869de80ad7a9dceda6dc88e9a50dca5318f64aee018c8c"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/tests/arcade-touch-layout.browser.mjs.snapshot"
+    },
+    "tests/touch-controls.test.mjs": {
+      "before": {
+        "bytes": 5580,
+        "sha256": "c4791838523d3076a525a6e9353b2775eab09b1baa0406c1ec17c7602b6d537a"
+      },
+      "after": {
+        "bytes": 7083,
+        "sha256": "32586b534a3c50f49e82aa1944263ae759a2602fb9d8b161b597d902ef81e6d3"
+      },
+      "original": "maintenance/snes-site-originals/20261216204844841/tests/touch-controls.test.mjs.snapshot"
+    }
+  },
+  "added": {
+    "tests/arcade-guest-touch.test.mjs": {
+      "bytes": 1176,
+      "sha256": "d92404b4890b5686681b9a156eedb9749b0a400f81961c053e6f1eed65d76264"
+    }
+  }
+}
