@@ -1,3 +1,4 @@
+import test from 'node:test';
 import assert from 'node:assert/strict';
 
 let importCounter = 0;
@@ -361,6 +362,9 @@ const flushUntil = async (predicate) => {
 
 const submitEvent = () => ({ type: 'submit', defaultPrevented: false });
 const clickEvent = (target) => ({ type: 'click', target, defaultPrevented: false });
+const markedSquares = (document) => document.querySelectorAll('.chess-square-last-move')
+    .map((square) => square.dataset.square)
+    .sort();
 
 const buildLobbyDom = (document) => {
     const root = appendElement(document.body, 'main', { dataset: { chessLobby: '' } });
@@ -438,6 +442,7 @@ const buildGameDom = (document) => {
     appendElement(root, 'button', { id: 'chess-promotion-cancel', type: 'button' });
 };
 
+test('chess browser boot flows and last-move highlighting', async () => {
 {
     const { document, calls } = installBrowserGlobals({
         url: 'https://wowiekowie.com/chess/',
@@ -530,6 +535,7 @@ const buildGameDom = (document) => {
 }
 
 {
+    let moveSubmitted = false;
     const { document, calls } = installBrowserGlobals({
         url: `https://wowiekowie.com/chess/game.php?id=${gameId}`,
         fetchHandler: async (resource, options) => {
@@ -540,9 +546,10 @@ const buildGameDom = (document) => {
                 return { body: { data: gamePayload('white') } };
             }
             if (resource === `/api/v1/chess/games/${gameId}/moves` && (options.method || 'GET') === 'GET') {
-                return { body: { data: [] } };
+                return { body: { data: moveSubmitted ? [{ ply: 1, uci: 'e2e4' }] : [] } };
             }
             if (resource === `/api/v1/chess/games/${gameId}/moves` && options.method === 'POST') {
+                moveSubmitted = true;
                 return { body: { data: gamePayload('black') } };
             }
             throw new Error(`unexpected game request ${options.method || 'GET'} ${resource}`);
@@ -569,6 +576,74 @@ const buildGameDom = (document) => {
     board.dispatchEvent(clickEvent(document.querySelector('[data-square="e4"]')));
 
     await flushUntil(() => calls.some((call) => call.resource === `/api/v1/chess/games/${gameId}/moves` && call.options.method === 'POST'));
-    await flushUntil(() => calls.filter((call) => call.resource === `/api/v1/chess/games/${gameId}/moves` && (call.options.method || 'GET') === 'GET').length > moveListGetCountBeforeMove);
+    await flushUntil(() => calls.filter((call) => call.resource === `/api/v1/chess/games/${gameId}/moves` && (call.options.method || 'GET') === 'GET').length > moveListGetCountBeforeMove
+        && markedSquares(document).join(',') === 'e2,e4');
     assert.ok(calls.filter((call) => call.resource === `/api/v1/chess/games/${gameId}/moves` && (call.options.method || 'GET') === 'GET').length >= 2, 'move submit refreshes move list through chess API');
+    assert.deepEqual(markedSquares(document), ['e2', 'e4'], 'successful local submission highlights the committed move');
 }
+
+{
+    const gameSnapshots = [
+        { ...gamePayload('white'), current_ply: 2 },
+        { ...gamePayload('white'), current_ply: 3 },
+        { ...gamePayload('white'), current_ply: 0 },
+    ];
+    const historySnapshots = [
+        [
+            { ply: 1, uci: 'e7e5' },
+            { ply: 2, uci: 'g8f6' },
+            { ply: 3, uci: 'd7d5' },
+        ],
+        [
+            { ply: 1, uci: 'e7e5' },
+            { ply: 2, uci: 'g8f6' },
+            { ply: 3, uci: 'a7a8q' },
+        ],
+        [],
+    ];
+    let gameRequestCount = 0;
+    let activeSnapshot = 0;
+
+    const { document } = installBrowserGlobals({
+        url: `https://wowiekowie.com/chess/game.php?id=${gameId}`,
+        fetchHandler: async (resource, options) => {
+            if (resource === '/api/v1/chess/profile') {
+                return { body: { data: { display_name: 'White player' } } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}` && (options.method || 'GET') === 'GET') {
+                activeSnapshot = Math.min(gameRequestCount, gameSnapshots.length - 1);
+                gameRequestCount += 1;
+                return { body: { data: gameSnapshots[activeSnapshot] } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}/moves` && (options.method || 'GET') === 'GET') {
+                return { body: { data: historySnapshots[activeSnapshot] } };
+            }
+            throw new Error(`unexpected last-move request ${options.method || 'GET'} ${resource}`);
+        },
+    });
+    buildGameDom(document);
+
+    await importFresh('../htdocs/assets/js/chess-game.js');
+    document.readyState = 'interactive';
+    document.dispatchEvent({ type: 'DOMContentLoaded' });
+
+    await flushUntil(() => markedSquares(document).join(',') === 'f6,g8');
+    assert.deepEqual(markedSquares(document), ['f6', 'g8'], 'initial board highlights the move matching the displayed current ply rather than a later history entry');
+    assert.equal(markedSquares(document).every((square) => document.querySelector(`[data-square="${square}"]`).disabled), true, 'last-move highlights remain on disabled light and dark squares');
+
+    const board = document.getElementById('chess-board');
+    board.dispatchEvent(clickEvent(document.querySelector('[data-square="e2"]')));
+    assert.equal(document.querySelector('[data-square="e2"]').classList.contains('chess-square-selected'), true, 'piece selection remains distinguishable from last-move highlighting');
+    assert.deepEqual(markedSquares(document), ['f6', 'g8'], 'selecting a piece preserves the last-move highlight');
+    board.dispatchEvent(clickEvent(document.querySelector('[data-square="e2"]')));
+    assert.deepEqual(markedSquares(document), ['f6', 'g8'], 'deselecting a piece preserves the last-move highlight');
+
+    document.dispatchEvent({ type: 'visibilitychange' });
+    await flushUntil(() => markedSquares(document).join(',') === 'a7,a8');
+    assert.deepEqual(markedSquares(document), ['a7', 'a8'], 'a committed promotion update replaces the previous highlight with its UCI origin and destination');
+
+    document.dispatchEvent({ type: 'visibilitychange' });
+    await flushUntil(() => markedSquares(document).length === 0);
+    assert.deepEqual(markedSquares(document), [], 'returning to an unplayed position removes all last-move highlights');
+}
+});

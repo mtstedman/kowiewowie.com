@@ -530,8 +530,20 @@ const renderActionControls = () => {
     elements.takebackButton.title = state.isSubmitting ? 'Finishing the current chess action.' : elements.takebackButton.textContent;
 };
 
+const lastMoveSquares = () => {
+    const ply = currentPly(state.game);
+    if (ply === null || ply < 1) {
+        return new Set();
+    }
+
+    const uci = moveForPly(ply)?.uci;
+    const match = typeof uci === 'string' ? uci.match(/^([a-h][1-8])([a-h][1-8])(?:[qrbn])?$/) : null;
+    return match ? new Set([match[1], match[2]]) : new Set();
+};
+
 const renderBoard = () => {
     const targets = state.selectedSquare ? new Set(legalMovesFrom(state.selectedSquare).map((move) => move.to)) : new Set();
+    const lastMove = lastMoveSquares();
     elements.board.replaceChildren();
 
     BOARD_RANKS.forEach((rank, rankIndex) => {
@@ -544,6 +556,10 @@ const renderBoard = () => {
             button.dataset.square = square;
             button.setAttribute('role', 'gridcell');
             button.setAttribute('aria-label', piece ? `${square}: ${pieceName(piece)}` : `${square}: empty`);
+
+            if (lastMove.has(square)) {
+                button.classList.add('chess-square-last-move');
+            }
 
             if (square === state.selectedSquare) {
                 button.classList.add('chess-square-selected');
