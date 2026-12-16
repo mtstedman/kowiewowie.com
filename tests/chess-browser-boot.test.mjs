@@ -48,6 +48,7 @@ class TestElement {
         this.checked = false;
         this.placeholder = '';
         this.href = '';
+        this.download = '';
         this.type = '';
         this.name = '';
     }
@@ -176,6 +177,11 @@ class TestElement {
         return !event.defaultPrevented;
     }
 
+    click() {
+        this.ownerDocument?.clickedElements.push(this);
+        this.dispatchEvent({ type: 'click', target: this });
+    }
+
     focus() {
         this.ownerDocument.activeElement = this;
     }
@@ -250,6 +256,7 @@ class TestDocument extends TestElement {
         this.readyState = 'loading';
         this.hidden = false;
         this.activeElement = null;
+        this.clickedElements = [];
         this.body = new TestElement('body', this);
         this.location = new URL(url);
         this.append(this.body);
@@ -304,6 +311,7 @@ const appendElement = (parent, tagName, { id = '', className = '', dataset = {},
 const installBrowserGlobals = ({ url, fetchHandler }) => {
     const document = new TestDocument(url);
     const location = new URL(url);
+    const objectUrls = [];
     const window = {
         document,
         location: {
@@ -321,6 +329,19 @@ const installBrowserGlobals = ({ url, fetchHandler }) => {
         removeEventListener: () => {},
         crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' },
         confirm: () => true,
+        URL: {
+            createObjectURL: (blob) => {
+                const record = { url: `blob:test-${objectUrls.length + 1}`, blob, revoked: false };
+                objectUrls.push(record);
+                return record.url;
+            },
+            revokeObjectURL: (url) => {
+                const record = objectUrls.find((candidate) => candidate.url === url);
+                if (record) {
+                    record.revoked = true;
+                }
+            },
+        },
     };
     window.localStorage.getItem = window.localStorage.get.bind(window.localStorage);
     window.localStorage.setItem = window.localStorage.set.bind(window.localStorage);
@@ -345,7 +366,7 @@ const installBrowserGlobals = ({ url, fetchHandler }) => {
     globalThis.Notification.permission = 'denied';
     window.Notification = globalThis.Notification;
 
-    return { document, window, calls };
+    return { document, window, calls, objectUrls };
 };
 
 const importFresh = (modulePath) => import(new URL(`${modulePath}?case=${importCounter++}`, import.meta.url).href);
@@ -410,6 +431,9 @@ const gamePayload = (sideToMove = 'white') => ({
         fen: sideToMove === 'white' ? '8/8/8/8/8/8/4P3/8 w - - 0 1' : '8/8/8/8/4P3/8/8/8 b - - 0 1',
     },
     rules_state: { status: 'active', result: '*' },
+    result: '*',
+    started_at: '2026-12-16T12:00:00Z',
+    created_at: '2026-12-16T11:55:00Z',
     legal_moves: sideToMove === 'white' ? [{ from: 'e2', to: 'e4', uci: 'e2e4' }] : [],
 });
 
@@ -436,6 +460,9 @@ const buildGameDom = (document) => {
     appendElement(root, 'input', { id: 'chess-move-notifications', type: 'checkbox' });
     appendElement(root, 'p', { id: 'chess-notification-message' });
     appendElement(root, 'p', { id: 'chess-profile-message' });
+    const exportButton = appendElement(root, 'button', { id: 'chess-export-history-button', type: 'button', text: 'Export history (.pgn)' });
+    exportButton.disabled = true;
+    appendElement(root, 'p', { id: 'chess-export-history-message' });
     appendElement(root, 'div', { id: 'chess-move-list' });
     appendElement(root, 'div', { id: 'chess-promotion-dialog' });
     appendElement(root, 'div', { id: 'chess-promotion-options' });
@@ -646,4 +673,133 @@ test('chess browser boot flows and last-move highlighting', async () => {
     await flushUntil(() => markedSquares(document).length === 0);
     assert.deepEqual(markedSquares(document), [], 'returning to an unplayed position removes all last-move highlights');
 }
+});
+
+
+test('chess history export downloads loaded empty games with escaped public PGN tags', async () => {
+    const loadedGame = {
+        ...gamePayload('white'),
+        status: 'completed',
+        current_ply: 0,
+        result: '1-0',
+        started_at: '2026-12-15T20:30:00Z',
+        viewer: { seat_color: null, controls_current_turn: false },
+        players: [
+            { color: 'white', display_name: 'Alice "Ace" \\ Alpha' },
+            { color: 'black', display_name: '' },
+        ],
+        rules_state: { status: 'checkmate', result: '1-0' },
+        legal_moves: [],
+    };
+    const { document, objectUrls } = installBrowserGlobals({
+        url: `https://wowiekowie.com/chess/game.php?id=${gameId}&viewer=private-query-value`,
+        fetchHandler: async (resource, options) => {
+            if (resource === '/api/v1/chess/profile') {
+                return { body: { data: { display_name: 'Spectator profile' } } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}` && (options.method || 'GET') === 'GET') {
+                return { body: { data: loadedGame } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}/moves` && (options.method || 'GET') === 'GET') {
+                return { body: { data: [] } };
+            }
+            throw new Error(`unexpected empty-export request ${options.method || 'GET'} ${resource}`);
+        },
+    });
+    buildGameDom(document);
+
+    await importFresh('../htdocs/assets/js/chess-game.js');
+    const exportButton = document.getElementById('chess-export-history-button');
+    assert.equal(exportButton.disabled, true, 'history export is unavailable before the game and history load succeeds');
+
+    document.readyState = 'interactive';
+    document.dispatchEvent({ type: 'DOMContentLoaded' });
+    await flushUntil(() => exportButton.disabled === false);
+
+    exportButton.dispatchEvent(clickEvent(exportButton));
+    assert.equal(objectUrls.length, 1, 'loaded empty game creates one PGN object URL');
+    assert.equal(document.clickedElements.length, 1, 'loaded empty game activates one temporary download link');
+
+    const link = document.clickedElements[0];
+    const pgn = await objectUrls[0].blob.text();
+    assert.equal(link.download, `chess-${gameId}.pgn`, 'PGN filename is game-specific and contains only safe game-id characters');
+    assert.equal(objectUrls[0].blob.type, 'application/x-chess-pgn;charset=utf-8', 'PGN download uses the chess PGN MIME type');
+    assert.equal((pgn.match(/^\[/gm) || []).length, 7, 'PGN includes the standard seven-tag roster');
+    assert.ok(pgn.includes('[Date "2026.12.15"]'), 'PGN date is derived from public game metadata');
+    assert.ok(pgn.includes('[White "Alice \\"Ace\\" \\\\ Alpha"]'), 'PGN tag quotes and backslashes are escaped safely');
+    assert.ok(pgn.includes('[Black "?"]'), 'missing public player names use a sensible PGN placeholder');
+    assert.ok(pgn.includes('[Result "1-0"]'), 'PGN Result tag uses the loaded game result');
+    assert.ok(pgn.endsWith('\n\n1-0\n'), 'an empty loaded game exports its matching result marker without invented moves');
+    assert.equal(pgn.includes('private-query-value'), false, 'PGN excludes URL query and viewer-specific details');
+    assert.equal(objectUrls[0].revoked, true, 'PGN object URL is revoked after the download is started');
+    assert.equal(link.parentElement, null, 'temporary PGN download link is removed after use');
+    assert.equal(document.getElementById('chess-export-history-message').dataset.tone, 'success', 'successful download is reported through the accessible history status');
+});
+
+test('chess history export uses the latest SAN history after an accepted takeback', async () => {
+    const initialGame = {
+        ...gamePayload('white'),
+        current_ply: 4,
+        takeback: { requested_by_color: 'black' },
+    };
+    const takenBackGame = {
+        ...gamePayload('white'),
+        current_ply: 3,
+        takeback: { pending: false, requested_by_color: null },
+    };
+    const initialHistory = [
+        { ply: 3, san: 'Nf3', uci: 'g1f3' },
+        { ply: 1, san: 'e4', uci: 'e2e4' },
+        { ply: 4, san: 'O-O', uci: 'e8g8' },
+        { ply: 2, san: 'c5', uci: 'c7c5' },
+    ];
+    const takenBackHistory = [
+        { ply: 3, san: 'e8=Q#', uci: 'e7e8q' },
+        { ply: 1, san: 'e4', uci: 'e2e4' },
+        { ply: 2, san: 'c5', uci: 'c7c5' },
+    ];
+    let takebackAccepted = false;
+    let historyRequestCount = 0;
+    const { document, objectUrls } = installBrowserGlobals({
+        url: `https://wowiekowie.com/chess/game.php?id=${gameId}`,
+        fetchHandler: async (resource, options) => {
+            if (resource === '/api/v1/chess/profile') {
+                return { body: { data: { display_name: 'White player' } } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}` && (options.method || 'GET') === 'GET') {
+                return { body: { data: initialGame } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}/takeback` && options.method === 'POST') {
+                takebackAccepted = true;
+                return { body: { data: takenBackGame } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}/moves` && (options.method || 'GET') === 'GET') {
+                historyRequestCount += 1;
+                return { body: { data: takebackAccepted ? takenBackHistory : initialHistory } };
+            }
+            throw new Error(`unexpected takeback-export request ${options.method || 'GET'} ${resource}`);
+        },
+    });
+    buildGameDom(document);
+
+    await importFresh('../htdocs/assets/js/chess-game.js');
+    document.readyState = 'interactive';
+    document.dispatchEvent({ type: 'DOMContentLoaded' });
+
+    const exportButton = document.getElementById('chess-export-history-button');
+    await flushUntil(() => exportButton.disabled === false && document.getElementById('chess-takeback-button').dataset.action === 'accept');
+    exportButton.dispatchEvent(clickEvent(exportButton));
+    const originalPgn = await objectUrls[0].blob.text();
+    assert.ok(originalPgn.endsWith('\n\n1. e4 c5 2. Nf3 O-O *\n'), 'initial export sorts plies and preserves SAN notation verbatim');
+
+    document.getElementById('chess-takeback-button').dispatchEvent(clickEvent(document.getElementById('chess-takeback-button')));
+    await flushUntil(() => historyRequestCount >= 2 && document.getElementById('chess-move-list').children.length === 3);
+
+    exportButton.dispatchEvent(clickEvent(exportButton));
+    const updatedPgn = await objectUrls[1].blob.text();
+    assert.ok(updatedPgn.endsWith('\n\n1. e4 c5 2. e8=Q# *\n'), 'post-takeback export uses replacement history and retains the final unpaired white move');
+    assert.equal(updatedPgn.includes('Nf3'), false, 'post-takeback export does not retain removed history');
+    assert.equal(updatedPgn.includes('O-O'), false, 'post-takeback export does not retain a removed castling move');
+    assert.equal(objectUrls.every((record) => record.revoked), true, 'every refreshed-history PGN object URL is revoked');
+    assert.equal(document.clickedElements.every((link) => link.parentElement === null), true, 'every refreshed-history temporary link is removed');
 });

@@ -101,6 +101,9 @@ $pageStyles = ['/assets/css/chess.css'];
                             <h2 id="chess-history-title">History</h2>
                         </div>
 
+                        <button class="chess-button chess-button-small" type="button" id="chess-export-history-button" aria-describedby="chess-export-history-message" disabled>Export history (.pgn)</button>
+                        <p class="chess-message" id="chess-export-history-message" role="status" aria-live="polite"></p>
+
                         <div class="chess-move-list" id="chess-move-list" aria-live="polite">
                             <p class="lede chess-state-message">No moves yet. The first move will appear here.</p>
                         </div>

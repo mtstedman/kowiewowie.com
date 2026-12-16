@@ -65,6 +65,8 @@ const resolveElements = () => {
         notificationMessage: currentDocument?.getElementById('chess-notification-message') || null,
         profileMessage: currentDocument?.getElementById('chess-profile-message') || null,
         moveList: currentDocument?.getElementById('chess-move-list') || null,
+        exportHistoryButton: currentDocument?.getElementById('chess-export-history-button') || null,
+        exportHistoryMessage: currentDocument?.getElementById('chess-export-history-message') || null,
         promotionDialog: currentDocument?.getElementById('chess-promotion-dialog') || null,
         promotionOptions: currentDocument?.getElementById('chess-promotion-options') || null,
         promotionCancel: currentDocument?.getElementById('chess-promotion-cancel') || null,
@@ -630,6 +632,10 @@ const renderPlayers = () => {
     setVisibleIdentity();
 };
 
+const renderExportControl = () => {
+    elements.exportHistoryButton.disabled = state.game === null;
+};
+
 const renderMoves = () => {
     elements.moveList.replaceChildren();
 
@@ -668,6 +674,7 @@ const renderGame = () => {
     renderOpeningStatus();
     renderPlayers();
     renderMoves();
+    renderExportControl();
     renderBoard();
 };
 
@@ -686,6 +693,121 @@ const normalizeMoves = (payload) => {
 const currentPly = (game) => {
     const ply = Number(game?.current_ply);
     return Number.isInteger(ply) && ply >= 0 ? ply : null;
+};
+
+const pgnResult = (game) => ['1-0', '0-1', '1/2-1/2'].includes(game?.result) ? game.result : '*';
+
+const pgnTagValue = (value, fallback = '?') => {
+    const normalized = typeof value === 'string' ? value.replace(/[\r\n]+/g, ' ').trim() : '';
+    return (normalized || fallback).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+};
+
+const pgnDate = (game) => {
+    const source = typeof game?.started_at === 'string' && game.started_at !== '' ? game.started_at : game?.created_at;
+    const match = typeof source === 'string' ? source.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+    return match ? `${match[1]}.${match[2]}.${match[3]}` : '????.??.??';
+};
+
+const pgnPlayerName = (color) => {
+    const name = findPlayer(color)?.display_name;
+    return typeof name === 'string' && name.trim() !== '' ? name : '?';
+};
+
+const exportMoves = () => {
+    const expectedPly = currentPly(state.game);
+    if (expectedPly === null) {
+        throw new Error('The loaded game does not include a valid move count.');
+    }
+
+    const moves = state.moves.map((move) => ({
+        ply: Number(move?.ply),
+        san: move?.san,
+    })).sort((left, right) => left.ply - right.ply);
+
+    moves.forEach((move, index) => {
+        if (!Number.isInteger(move.ply) || move.ply !== index + 1 || typeof move.san !== 'string' || move.san.trim() === '') {
+            throw new Error('The loaded move history is incomplete and cannot be exported.');
+        }
+    });
+
+    if (moves.length !== expectedPly) {
+        throw new Error('The loaded move history is incomplete and cannot be exported.');
+    }
+
+    return moves;
+};
+
+const buildPgn = () => {
+    if (!state.game) {
+        throw new Error('Load a chess game before exporting its history.');
+    }
+
+    const result = pgnResult(state.game);
+    const tags = [
+        ['Event', 'WowieKowie Chess'],
+        ['Site', 'wowiekowie.com'],
+        ['Date', pgnDate(state.game)],
+        ['Round', '-'],
+        ['White', pgnPlayerName('white')],
+        ['Black', pgnPlayerName('black')],
+        ['Result', result],
+    ];
+    const moves = exportMoves();
+    const moveText = [];
+
+    for (let index = 0; index < moves.length; index += 2) {
+        const moveNumber = (index / 2) + 1;
+        const blackMove = moves[index + 1];
+        moveText.push(`${moveNumber}. ${moves[index].san}${blackMove ? ` ${blackMove.san}` : ''}`);
+    }
+    moveText.push(result);
+
+    return `${tags.map(([name, value]) => `[${name} "${pgnTagValue(value)}"]`).join('\n')}\n\n${moveText.join(' ')}\n`;
+};
+
+const pgnFilename = () => {
+    const gameId = String(state.game?.id || state.gameId || 'game').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '');
+    return `chess-${gameId || 'game'}.pgn`;
+};
+
+const handleExportHistory = () => {
+    let link = null;
+    let objectUrl = '';
+
+    try {
+        if (typeof Blob !== 'function' || typeof window.URL?.createObjectURL !== 'function' || typeof window.URL?.revokeObjectURL !== 'function') {
+            throw new Error('This browser cannot prepare a PGN download.');
+        }
+
+        const blob = new Blob([buildPgn()], { type: 'application/x-chess-pgn;charset=utf-8' });
+        objectUrl = window.URL.createObjectURL(blob);
+        if (typeof objectUrl !== 'string' || objectUrl === '') {
+            throw new Error('The PGN download could not be prepared.');
+        }
+
+        link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = pgnFilename();
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        setMessage(elements.exportHistoryMessage, 'Chess history downloaded.', 'success');
+    } catch (error) {
+        setMessage(elements.exportHistoryMessage, errorMessage(error, 'The chess history could not be exported.'), 'error');
+    } finally {
+        try {
+            link?.remove();
+        } catch {
+            // The detached link is temporary and has no gameplay state to preserve.
+        }
+        if (objectUrl !== '') {
+            try {
+                window.URL.revokeObjectURL(objectUrl);
+            } catch {
+                // The browser owns object URL cleanup when explicit revocation is unavailable.
+            }
+        }
+    }
 };
 
 const moveForPly = (ply) => state.moves.find((move) => Number(move?.ply) === ply) || null;
@@ -1193,6 +1315,7 @@ const init = () => {
     elements.fullscreenToggle.addEventListener('click', handleFullscreenToggle);
     elements.fullscreenExit.addEventListener('click', () => setBoardFullscreen(false));
     elements.profileForm.addEventListener('submit', handleProfileSave);
+    elements.exportHistoryButton.addEventListener('click', handleExportHistory);
     elements.copyRejoinButton?.addEventListener('click', handleCopyRejoin);
     elements.notificationToggle.addEventListener('change', handleNotificationToggle);
     elements.promotionOptions.addEventListener('click', handlePromotionClick);
