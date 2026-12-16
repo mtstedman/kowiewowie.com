@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 
 import { formatOpening } from '../htdocs/assets/js/chess-game.js';
 
@@ -53,9 +54,11 @@ const cases = [
     },
 ];
 
+test('formatOpening renders on-book status labels', () => {
 for (const { description, opening, expected } of cases) {
     const actual = formatOpening(opening);
 
     assert.equal(actual.label, expected.label, `${description} label`);
     assert.equal(actual.onBook, expected.onBook, `${description} on-book classification`);
 }
+});

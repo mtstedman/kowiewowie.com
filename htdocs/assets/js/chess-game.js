@@ -1,4 +1,5 @@
 import { cancelTakeback, getGame, getProfile, getPromotionOptions, listMoves, rejoinGame, requestTakeback, resignGame, submitMove, updateProfile } from './chess-api.js';
+import { detectVictory, playFanfare, showVictory } from './chess/victory.js';
 
 const BOARD_FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const BOARD_RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -703,6 +704,21 @@ const maybeNotifyOpponentMove = (previousPly, previousControlsTurn) => {
     }
 };
 
+const maybeCelebrateVictory = (previousGame) => {
+    const victory = detectVictory(previousGame, state.game);
+    if (!victory) {
+        return;
+    }
+
+    const seatColor = viewerSeatColor();
+    if (state.game?.mode === 'online' && seatColor !== '' && seatColor !== victory.winner) {
+        return;
+    }
+
+    showVictory(victory);
+    void playFanfare();
+};
+
 const refresh = async ({ quiet = false } = {}) => {
     if (state.isLoading || state.isSubmitting || state.gameId === '') {
         return;
@@ -715,7 +731,8 @@ const refresh = async ({ quiet = false } = {}) => {
         setMessage(elements.boardMessage, 'Loading the board...', 'neutral');
     }
 
-    const previousPly = currentPly(state.game);
+    const previousGame = state.game;
+    const previousPly = currentPly(previousGame);
     const previousControlsTurn = viewerControlsTurn();
 
     try {
@@ -729,6 +746,7 @@ const refresh = async ({ quiet = false } = {}) => {
         maybeNotifyOpponentMove(previousPly, previousControlsTurn);
         clearError();
         renderGame();
+        maybeCelebrateVictory(previousGame);
         if (!quiet) {
             setMessage(elements.boardMessage, viewerControlsTurn() ? 'Your move. Select a piece to begin.' : 'Board refreshed. Waiting for the next move.', 'success');
         }
@@ -814,6 +832,7 @@ const submitSelectedMove = async (move) => {
     setMessage(elements.boardMessage, 'Sending the move...', 'neutral');
 
     try {
+        const previousGame = state.game;
         const payload = {
             uci: move.uci,
             client_move_id: createClientMoveId(),
@@ -827,6 +846,7 @@ const submitSelectedMove = async (move) => {
         state.selectedSquare = '';
         clearError();
         renderGame();
+        maybeCelebrateVictory(previousGame);
         setMessage(elements.boardMessage, 'Move landed.', 'success');
     } catch (error) {
         setMessage(elements.boardMessage, errorMessage(error, 'That move could not be submitted.'), 'error');
@@ -840,11 +860,13 @@ const submitSelectedMove = async (move) => {
 
 const refreshAfterGameAction = async (game, successMessage) => {
     if (game && typeof game === 'object') {
+        const previousGame = state.game;
         state.game = game;
         state.moves = normalizeMoves(await listMoves(state.gameId));
         state.selectedSquare = '';
         clearError();
         renderGame();
+        maybeCelebrateVictory(previousGame);
         setMessage(elements.boardMessage, successMessage, 'success');
         return;
     }
