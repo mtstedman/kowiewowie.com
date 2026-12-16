@@ -56,7 +56,9 @@ const resolveElements = () => {
         board: currentDocument?.getElementById('chess-board') || null,
         boardMessage: currentDocument?.getElementById('chess-board-message') || null,
         whitePlayer: currentDocument?.getElementById('chess-white-player') || null,
+        whiteClock: currentDocument?.getElementById('chess-white-clock') || null,
         blackPlayer: currentDocument?.getElementById('chess-black-player') || null,
+        blackClock: currentDocument?.getElementById('chess-black-clock') || null,
         viewerPlayer: currentDocument?.getElementById('chess-viewer-player') || null,
         currentName: currentDocument?.getElementById('chess-current-name') || null,
         profileForm: currentDocument?.getElementById('chess-profile-form') || null,
@@ -90,6 +92,9 @@ const state = {
     promotionFocusReturn: null,
     fullscreenFocusReturn: null,
     pollTimer: 0,
+    clock: null,
+    clockReceivedAt: 0,
+    clockTimer: 0,
     isLoading: false,
     isSubmitting: false,
     isBoardFullscreen: false,
@@ -101,6 +106,21 @@ const state = {
 const titleCase = (value) => {
     const normalized = String(value || '').replace(/[_-]+/g, ' ').trim();
     return normalized === '' ? 'Unknown' : normalized.charAt(0).toUpperCase() + normalized.slice(1);
+};
+
+export const formatClockMs = (ms) => {
+    const milliseconds = Number(ms);
+    const totalSeconds = Number.isFinite(milliseconds) ? Math.floor(Math.max(0, milliseconds) / 1000) : 0;
+    const seconds = totalSeconds % 60;
+    const totalMinutes = Math.floor(totalSeconds / 60);
+    const minutes = totalMinutes % 60;
+    const hours = Math.floor(totalMinutes / 60);
+
+    if (hours > 0) {
+        return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+
+    return `${totalMinutes}:${String(seconds).padStart(2, '0')}`;
 };
 
 const setMessage = (element, message = '', tone = '') => {
@@ -627,6 +647,77 @@ const renderStatus = () => {
     renderActionControls();
 };
 
+const stopClockTicker = () => {
+    window.clearInterval(state.clockTimer);
+    state.clockTimer = 0;
+};
+
+const clockElement = (color) => color === 'white' ? elements.whiteClock : elements.blackClock;
+
+const clockMilliseconds = (color, now = Date.now()) => {
+    const milliseconds = state.clock?.[`${color}_ms`];
+    if (state.clock?.running_color !== color) {
+        return milliseconds;
+    }
+
+    return Number(milliseconds) + Math.max(0, now - state.clockReceivedAt);
+};
+
+const renderClockReadout = (color, now = Date.now()) => {
+    const element = clockElement(color);
+    if (!element || !state.clock) {
+        return;
+    }
+
+    const running = state.clock.running_color === color;
+    const value = formatClockMs(clockMilliseconds(color, now));
+    element.hidden = false;
+    element.className = `chess-clock${running ? ' chess-clock-running' : ''}`;
+    element.textContent = value;
+    element.setAttribute('aria-label', `${titleCase(color)} play clock${running ? ', running' : ''}: ${value}`);
+    if (running) {
+        element.setAttribute('aria-current', 'true');
+    } else {
+        element.removeAttribute('aria-current');
+    }
+};
+
+const renderRunningClock = () => {
+    const runningColor = state.clock?.running_color;
+    if (!['white', 'black'].includes(runningColor)) {
+        stopClockTicker();
+        return;
+    }
+
+    renderClockReadout(runningColor);
+};
+
+const renderClock = () => {
+    stopClockTicker();
+    const clock = state.game?.clock;
+    state.clock = clock && typeof clock === 'object' ? clock : null;
+    state.clockReceivedAt = Date.now();
+
+    if (!state.clock) {
+        [elements.whiteClock, elements.blackClock].forEach((element) => {
+            if (element) {
+                element.hidden = true;
+                element.className = 'chess-clock';
+                element.removeAttribute('aria-current');
+            }
+        });
+        return;
+    }
+
+    renderClockReadout('white', state.clockReceivedAt);
+    renderClockReadout('black', state.clockReceivedAt);
+
+    const runningColor = state.clock.running_color;
+    if (['white', 'black'].includes(runningColor) && clockElement(runningColor)) {
+        state.clockTimer = window.setInterval(renderRunningClock, 1000);
+    }
+};
+
 const renderPlayers = () => {
     const white = findPlayer('white');
     const black = findPlayer('black');
@@ -676,6 +767,7 @@ const renderGame = () => {
     renderStatus();
     renderOpeningStatus();
     renderPlayers();
+    renderClock();
     renderCapturedPieces();
     renderMoves();
     renderExportControl();
@@ -1342,6 +1434,11 @@ const stopPolling = () => {
     state.pollTimer = 0;
 };
 
+const stopTimers = () => {
+    stopPolling();
+    stopClockTicker();
+};
+
 const handleVisibilityChange = () => {
     if (state.gameId === '') {
         stopPolling();
@@ -1434,7 +1531,7 @@ const init = () => {
     elements.promotionCancel.addEventListener('click', () => closePromotionDialog(null));
     document.addEventListener('keydown', handleDocumentKeydown);
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('beforeunload', stopPolling);
+    window.addEventListener('beforeunload', stopTimers);
 
     seedProfileName();
     restoreSeatFromUrl().finally(() => {

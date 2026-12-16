@@ -50,9 +50,15 @@ $pageStyles = ['/assets/css/chess.css'];
 
                         <dl class="chess-game-meta chess-player-meta">
                             <dt>White</dt>
-                            <dd id="chess-white-player">White</dd>
+                            <dd class="chess-player-seat">
+                                <span id="chess-white-player">White</span>
+                                <span class="chess-clock" id="chess-white-clock" aria-label="White play clock" hidden>0:00</span>
+                            </dd>
                             <dt>Black</dt>
-                            <dd id="chess-black-player">Black</dd>
+                            <dd class="chess-player-seat">
+                                <span id="chess-black-player">Black</span>
+                                <span class="chess-clock" id="chess-black-clock" aria-label="Black play clock" hidden>0:00</span>
+                            </dd>
                             <dt>You</dt>
                             <dd id="chess-viewer-player">Guest player</dd>
                         </dl>

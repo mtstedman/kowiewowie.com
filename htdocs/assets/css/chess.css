@@ -677,6 +677,42 @@
     overflow-wrap: anywhere;
 }
 
+.chess-player-seat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+}
+
+.chess-clock {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 4.8ch;
+    min-height: 1.8rem;
+    border: 1px solid var(--chess-line);
+    border-radius: 999px;
+    background: rgba(8, 14, 27, 0.64);
+    color: var(--chess-muted);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1.15;
+    padding: 0.28rem 0.6rem;
+    white-space: nowrap;
+}
+
+.chess-clock[hidden] {
+    display: none;
+}
+
+.chess-clock-running {
+    border-color: var(--chess-gold);
+    color: var(--chess-gold);
+    box-shadow: 0 0 0 1px rgba(196, 164, 96, 0.18);
+}
+
 .chess-move-row span {
     min-width: 0;
     overflow-wrap: anywhere;

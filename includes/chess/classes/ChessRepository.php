@@ -18,6 +18,46 @@ final class ChessRepository
     }
 
     /**
+     * @param array<string, mixed> $gameRow
+     * @return array{white_ms: int, black_ms: int, running_color: string|null, as_of: string, time_control: null}
+     */
+    public static function presentClock(array $gameRow, string $sideToMove, \DateTimeImmutable $asOf): array
+    {
+        $whiteMilliseconds = (int) ($gameRow['white_clock_ms'] ?? 0);
+        $blackMilliseconds = (int) ($gameRow['black_clock_ms'] ?? 0);
+        $runningColor = null;
+        $turnStartedAt = $gameRow['clock_turn_started_at'] ?? null;
+        $status = (string) ($gameRow['status'] ?? '');
+
+        if (
+            in_array($status, ['waiting', 'active'], true)
+            && (int) ($gameRow['current_ply'] ?? 0) > 0
+            && $turnStartedAt !== null
+            && trim((string) $turnStartedAt) !== ''
+        ) {
+            $startedAt = new \DateTimeImmutable((string) $turnStartedAt);
+            $elapsedMicroseconds = (((int) $asOf->format('U')) - ((int) $startedAt->format('U'))) * 1_000_000
+                + ((int) $asOf->format('u')) - ((int) $startedAt->format('u'));
+            $elapsedMilliseconds = max(0, intdiv($elapsedMicroseconds, 1000));
+            $runningColor = in_array($sideToMove, ['b', 'black'], true) ? 'black' : 'white';
+
+            if ($runningColor === 'white') {
+                $whiteMilliseconds += $elapsedMilliseconds;
+            } else {
+                $blackMilliseconds += $elapsedMilliseconds;
+            }
+        }
+
+        return [
+            'white_ms' => $whiteMilliseconds,
+            'black_ms' => $blackMilliseconds,
+            'running_color' => $runningColor,
+            'as_of' => $asOf->format('Y-m-d\TH:i:s.vP'),
+            'time_control' => null,
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $input
      * @param array<string, mixed> $identity
      * @return array<string, mixed>
@@ -50,7 +90,7 @@ final class ChessRepository
             $gameStatement = $this->pdo->prepare(<<<'SQL'
                 INSERT INTO chess_games (variant, status, started_at)
                 VALUES (:variant, :status, :started_at)
-                RETURNING id, public_id, variant, status, current_ply, result, termination, started_at, finished_at, last_activity_at, created_at, updated_at
+                RETURNING id, public_id, variant, status, current_ply, result, termination, white_clock_ms, black_clock_ms, clock_turn_started_at, started_at, finished_at, last_activity_at, created_at, updated_at
             SQL);
             $gameStatement->execute([
                 'variant' => $variant,
@@ -438,6 +478,15 @@ final class ChessRepository
                 SET status = 'completed',
                     result = :result,
                     termination = 'resignation',
+                    white_clock_ms = white_clock_ms + CASE
+                        WHEN :running_color = 'white' THEN COALESCE(FLOOR(EXTRACT(EPOCH FROM (now() - clock_turn_started_at)) * 1000)::bigint, 0)
+                        ELSE 0
+                    END,
+                    black_clock_ms = black_clock_ms + CASE
+                        WHEN :running_color = 'black' THEN COALESCE(FLOOR(EXTRACT(EPOCH FROM (now() - clock_turn_started_at)) * 1000)::bigint, 0)
+                        ELSE 0
+                    END,
+                    clock_turn_started_at = NULL,
                     finished_at = COALESCE(finished_at, now()),
                     pending_takeback_by_player_id = NULL,
                     pending_takeback_requested_at = NULL,
@@ -447,6 +496,7 @@ final class ChessRepository
             SQL);
             $statement->execute([
                 'result' => $result,
+                'running_color' => (string) $game['side_to_move'] === 'b' ? 'black' : 'white',
                 'id' => $game['id'],
             ]);
 
@@ -522,6 +572,18 @@ final class ChessRepository
             SET status = :status,
                 result = :result,
                 termination = :termination,
+                white_clock_ms = white_clock_ms + CASE
+                    WHEN :mover_color = 'white' THEN COALESCE(FLOOR(EXTRACT(EPOCH FROM (now() - clock_turn_started_at)) * 1000)::bigint, 0)
+                    ELSE 0
+                END,
+                black_clock_ms = black_clock_ms + CASE
+                    WHEN :mover_color = 'black' THEN COALESCE(FLOOR(EXTRACT(EPOCH FROM (now() - clock_turn_started_at)) * 1000)::bigint, 0)
+                    ELSE 0
+                END,
+                clock_turn_started_at = CASE
+                    WHEN :status IN ('waiting', 'active') THEN now()
+                    ELSE NULL
+                END,
                 started_at = CASE
                     WHEN :status = 'waiting' THEN started_at
                     ELSE COALESCE(started_at, now())
@@ -540,6 +602,7 @@ final class ChessRepository
             'status' => $status,
             'result' => $result,
             'termination' => $termination,
+            'mover_color' => (string) $seat['color'],
             'id' => $game['id'],
         ]);
 
@@ -977,6 +1040,9 @@ final class ChessRepository
                 g.current_ply,
                 g.result,
                 g.termination,
+                g.white_clock_ms,
+                g.black_clock_ms,
+                g.clock_turn_started_at,
                 g.started_at,
                 g.finished_at,
                 g.last_activity_at,
@@ -1039,6 +1105,9 @@ final class ChessRepository
                 g.current_ply,
                 g.result,
                 g.termination,
+                g.white_clock_ms,
+                g.black_clock_ms,
+                g.clock_turn_started_at,
                 g.started_at,
                 g.finished_at,
                 g.last_activity_at,
@@ -1325,6 +1394,7 @@ final class ChessRepository
         $opening ??= (new ChessOpeningBookQuery($this->pdo))->query($this->loadMoveUciForGame((string) $game['id']));
         $payload = [
             'id' => (string) $game['public_id'],
+            'clock' => self::presentClock($game, (string) $game['side_to_move'], new \DateTimeImmutable('now')),
             'variant' => (string) $game['variant'],
             'mode' => $this->modeFromStoredGame($game, $players),
             'status' => (string) $game['status'],
@@ -1588,6 +1658,25 @@ final class ChessRepository
                 result = CASE WHEN status IN ('completed', 'abandoned') THEN '*' ELSE result END,
                 termination = CASE WHEN status IN ('completed', 'abandoned') THEN NULL ELSE termination END,
                 finished_at = CASE WHEN status IN ('completed', 'abandoned') THEN NULL ELSE finished_at END,
+                white_clock_ms = white_clock_ms + CASE
+                    WHEN (
+                        SELECT p.side_to_move
+                        FROM chess_game_positions p
+                        WHERE p.game_id = chess_games.id
+                          AND p.ply = chess_games.current_ply
+                    ) = 'w' THEN COALESCE(FLOOR(EXTRACT(EPOCH FROM (now() - clock_turn_started_at)) * 1000)::bigint, 0)
+                    ELSE 0
+                END,
+                black_clock_ms = black_clock_ms + CASE
+                    WHEN (
+                        SELECT p.side_to_move
+                        FROM chess_game_positions p
+                        WHERE p.game_id = chess_games.id
+                          AND p.ply = chess_games.current_ply
+                    ) = 'b' THEN COALESCE(FLOOR(EXTRACT(EPOCH FROM (now() - clock_turn_started_at)) * 1000)::bigint, 0)
+                    ELSE 0
+                END,
+                clock_turn_started_at = CASE WHEN :previous_ply = 0 THEN NULL ELSE now() END,
                 pending_takeback_by_player_id = NULL,
                 pending_takeback_requested_at = NULL,
                 last_activity_at = now(),

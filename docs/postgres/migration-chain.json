@@ -261,6 +261,15 @@
           "sha256": "ac9fb793a5f8b63456a6a18135c40f7ad203f801a7090ed0a978b8229b8b8750"
         }
       ]
+    },
+    {
+      "version": 30,
+      "updates": [
+        {
+          "file": "updates/030_chess_play_clock.sql",
+          "sha256": "25eb5bc7daabd1fcffe13180825b570db97b3dd94f4830dc136794d626215a95"
+        }
+      ]
     }
   ]
 }
