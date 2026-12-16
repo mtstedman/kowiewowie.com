@@ -95,6 +95,28 @@ $pageStyles = ['/assets/css/chess.css'];
                         <p class="chess-message" id="chess-profile-message" role="status" aria-live="polite"></p>
                     </section>
 
+                    <section class="chess-game-detail-section" aria-labelledby="chess-captured-title">
+                        <div class="chess-section-heading">
+                            <p class="eyebrow">Pieces</p>
+                            <h2 id="chess-captured-title">Captured</h2>
+                        </div>
+
+                        <div class="chess-captured-groups">
+                            <div class="chess-captured-group" aria-labelledby="chess-captured-by-white-title">
+                                <h3 id="chess-captured-by-white-title">Captured by White</h3>
+                                <div class="chess-captured-pieces" id="chess-captured-by-white">
+                                    <p class="chess-captured-empty">None yet</p>
+                                </div>
+                            </div>
+                            <div class="chess-captured-group" aria-labelledby="chess-captured-by-black-title">
+                                <h3 id="chess-captured-by-black-title">Captured by Black</h3>
+                                <div class="chess-captured-pieces" id="chess-captured-by-black">
+                                    <p class="chess-captured-empty">None yet</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     <section class="chess-game-detail-section" aria-labelledby="chess-history-title">
                         <div class="chess-section-heading">
                             <p class="eyebrow">Moves</p>

@@ -612,6 +612,52 @@
     border-top: 1px solid var(--chess-line);
 }
 
+.chess-captured-groups,
+.chess-captured-group {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.chess-captured-groups {
+    gap: 0.85rem;
+}
+
+.chess-captured-group h3 {
+    margin: 0;
+    color: var(--chess-ink);
+    font-size: 0.92rem;
+    line-height: 1.2;
+}
+
+.chess-captured-pieces {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.4rem;
+    border-radius: 8px;
+    background: var(--chess-light-square);
+}
+
+.chess-captured-piece {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    object-fit: contain;
+    filter: drop-shadow(0 0.15rem 0.12rem rgba(16, 24, 32, 0.28));
+}
+
+.chess-captured-empty {
+    margin: 0;
+    color: #17201a;
+    font-size: 0.88rem;
+    font-weight: 800;
+}
+
 .chess-notification-control > span:last-child {
     display: flex;
     align-items: center;

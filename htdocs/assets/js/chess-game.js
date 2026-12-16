@@ -1,4 +1,5 @@
 import { cancelTakeback, getGame, getProfile, getPromotionOptions, listMoves, rejoinGame, requestTakeback, resignGame, submitMove, updateProfile } from './chess-api.js';
+import { STARTING_FEN } from './chess/fen.js';
 import { detectVictory, playFanfare, showVictory } from './chess/victory.js';
 
 const BOARD_FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -65,6 +66,8 @@ const resolveElements = () => {
         notificationMessage: currentDocument?.getElementById('chess-notification-message') || null,
         profileMessage: currentDocument?.getElementById('chess-profile-message') || null,
         moveList: currentDocument?.getElementById('chess-move-list') || null,
+        capturedByWhite: currentDocument?.getElementById('chess-captured-by-white') || null,
+        capturedByBlack: currentDocument?.getElementById('chess-captured-by-black') || null,
         exportHistoryButton: currentDocument?.getElementById('chess-export-history-button') || null,
         exportHistoryMessage: currentDocument?.getElementById('chess-export-history-message') || null,
         promotionDialog: currentDocument?.getElementById('chess-promotion-dialog') || null,
@@ -673,6 +676,7 @@ const renderGame = () => {
     renderStatus();
     renderOpeningStatus();
     renderPlayers();
+    renderCapturedPieces();
     renderMoves();
     renderExportControl();
     renderBoard();
@@ -693,6 +697,114 @@ const normalizeMoves = (payload) => {
 const currentPly = (game) => {
     const ply = Number(game?.current_ply);
     return Number.isInteger(ply) && ply >= 0 ? ply : null;
+};
+
+const parseCaptureFen = (fen) => {
+    const fields = typeof fen === 'string' ? fen.trim().split(/\s+/) : [];
+    const ranks = fields[0]?.split('/') || [];
+    if (ranks.length !== 8 || !['w', 'b'].includes(fields[1])) {
+        return null;
+    }
+
+    const hasValidPlacement = ranks.every((rank) => {
+        let squares = 0;
+        for (const token of Array.from(rank)) {
+            if (/^[1-8]$/.test(token)) {
+                squares += Number(token);
+            } else if (Object.prototype.hasOwnProperty.call(PIECE_ASSETS, token)) {
+                squares += 1;
+            } else {
+                return false;
+            }
+        }
+        return squares === 8;
+    });
+
+    return hasValidPlacement ? { board: parseFen(fen), sideToMove: fields[1] } : null;
+};
+
+const countPieces = (board, color) => {
+    const counts = new Map();
+    board.forEach((piece) => {
+        if (pieceColor(piece) === color) {
+            counts.set(piece, (counts.get(piece) || 0) + 1);
+        }
+    });
+    return counts;
+};
+
+const capturedPieces = () => {
+    const captures = { white: [], black: [] };
+    const maxPly = currentPly(state.game);
+    let previousPosition = parseCaptureFen(STARTING_FEN);
+    if (maxPly === null || !previousPosition) {
+        return captures;
+    }
+
+    const moves = state.moves
+        .map((move) => ({ ...move, ply: Number(move?.ply) }))
+        .filter((move) => Number.isInteger(move.ply) && move.ply <= maxPly)
+        .sort((left, right) => left.ply - right.ply);
+    let expectedPly = 1;
+
+    for (const move of moves) {
+        if (move.ply !== expectedPly) {
+            break;
+        }
+
+        const nextPosition = parseCaptureFen(move?.position_fen);
+        if (!nextPosition) {
+            break;
+        }
+
+        const capturedColor = nextPosition.sideToMove === 'w' ? 'white' : 'black';
+        const capturingColor = capturedColor === 'white' ? 'black' : 'white';
+        const before = countPieces(previousPosition.board, capturedColor);
+        const after = countPieces(nextPosition.board, capturedColor);
+
+        Object.keys(PIECE_NAMES).forEach((type) => {
+            const piece = capturedColor === 'white' ? type.toUpperCase() : type;
+            const count = Math.max(0, (before.get(piece) || 0) - (after.get(piece) || 0));
+            for (let index = 0; index < count; index += 1) {
+                captures[capturingColor].push(piece);
+            }
+        });
+
+        previousPosition = nextPosition;
+        expectedPly += 1;
+    }
+
+    return captures;
+};
+
+const renderCapturedGroup = (container, pieces) => {
+    container.replaceChildren();
+    if (pieces.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'chess-captured-empty';
+        empty.textContent = 'None yet';
+        container.append(empty);
+        return;
+    }
+
+    pieces.forEach((piece) => {
+        const image = document.createElement('img');
+        image.className = 'chess-captured-piece';
+        image.src = PIECE_ASSETS[piece];
+        image.alt = pieceName(piece);
+        image.draggable = false;
+        container.append(image);
+    });
+};
+
+const renderCapturedPieces = () => {
+    if (!elements.capturedByWhite || !elements.capturedByBlack) {
+        return;
+    }
+
+    const captures = capturedPieces();
+    renderCapturedGroup(elements.capturedByWhite, captures.white);
+    renderCapturedGroup(elements.capturedByBlack, captures.black);
 };
 
 const pgnResult = (game) => ['1-0', '0-1', '1/2-1/2'].includes(game?.result) ? game.result : '*';

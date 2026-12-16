@@ -386,6 +386,9 @@ const clickEvent = (target) => ({ type: 'click', target, defaultPrevented: false
 const markedSquares = (document) => document.querySelectorAll('.chess-square-last-move')
     .map((square) => square.dataset.square)
     .sort();
+const capturedPieceNames = (document, id) => document.getElementById(id)
+    .querySelectorAll('img')
+    .map((image) => image.alt);
 
 const buildLobbyDom = (document) => {
     const root = appendElement(document.body, 'main', { dataset: { chessLobby: '' } });
@@ -463,6 +466,8 @@ const buildGameDom = (document) => {
     const exportButton = appendElement(root, 'button', { id: 'chess-export-history-button', type: 'button', text: 'Export history (.pgn)' });
     exportButton.disabled = true;
     appendElement(root, 'p', { id: 'chess-export-history-message' });
+    appendElement(root, 'div', { id: 'chess-captured-by-white' });
+    appendElement(root, 'div', { id: 'chess-captured-by-black' });
     appendElement(root, 'div', { id: 'chess-move-list' });
     appendElement(root, 'div', { id: 'chess-promotion-dialog' });
     appendElement(root, 'div', { id: 'chess-promotion-options' });
@@ -672,6 +677,84 @@ test('chess browser boot flows and last-move highlighting', async () => {
     document.dispatchEvent({ type: 'visibilitychange' });
     await flushUntil(() => markedSquares(document).length === 0);
     assert.deepEqual(markedSquares(document), [], 'returning to an unplayed position removes all last-move highlights');
+}
+
+{
+    const captureFens = [
+        'r1bqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1',
+        'r1bqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+        'r1bqkbnr/pppppppp/8/8/8/8/QPPP1PPP/RNBQKBNR b KQkq - 0 2',
+        'r1bqkbnr/qppppppp/8/8/8/8/QPPP1PPP/1NBQKBNR w KQkq - 0 3',
+        'r2qkbnr/qppppppp/8/8/8/8/QPPP1PPP/1NBQKBNR b KQkq - 0 3',
+    ];
+    const allMoves = [
+        { ply: 1, uci: 'c4b5', position_fen: captureFens[0] },
+        { ply: 2, uci: 'd4e3', position_fen: captureFens[1] },
+        { ply: 3, uci: 'a7a8q', position_fen: captureFens[2] },
+        { ply: 4, uci: 'a2a1q', position_fen: captureFens[3] },
+        { ply: 5, uci: 'b5c6', position_fen: captureFens[4] },
+    ];
+    const gameSnapshots = [
+        { ...gamePayload('black'), current_ply: 1 },
+        { ...gamePayload('white'), current_ply: 2 },
+        { ...gamePayload('white'), current_ply: 4 },
+        { ...gamePayload('white'), current_ply: 4 },
+        { ...gamePayload('black'), current_ply: 3 },
+    ];
+    const historySnapshots = [
+        allMoves,
+        allMoves,
+        allMoves,
+        allMoves,
+        allMoves.slice(0, 3),
+    ];
+    let gameRequestCount = 0;
+    let activeSnapshot = 0;
+
+    const { document } = installBrowserGlobals({
+        url: `https://wowiekowie.com/chess/game.php?id=${gameId}`,
+        fetchHandler: async (resource, options) => {
+            if (resource === '/api/v1/chess/profile') {
+                return { body: { data: { display_name: 'White player' } } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}` && (options.method || 'GET') === 'GET') {
+                activeSnapshot = Math.min(gameRequestCount, gameSnapshots.length - 1);
+                gameRequestCount += 1;
+                return { body: { data: gameSnapshots[activeSnapshot] } };
+            }
+            if (resource === `/api/v1/chess/games/${gameId}/moves` && (options.method || 'GET') === 'GET') {
+                return { body: { data: historySnapshots[activeSnapshot] } };
+            }
+            throw new Error(`unexpected captured-pieces request ${options.method || 'GET'} ${resource}`);
+        },
+    });
+    buildGameDom(document);
+
+    await importFresh('../htdocs/assets/js/chess-game.js');
+    document.readyState = 'interactive';
+    document.dispatchEvent({ type: 'DOMContentLoaded' });
+
+    await flushUntil(() => capturedPieceNames(document, 'chess-captured-by-white').length === 1);
+    assert.deepEqual(capturedPieceNames(document, 'chess-captured-by-white'), ['black knight'], 'an ordinary capture renders the taken black piece for White and ignores history beyond current ply');
+    assert.equal(document.getElementById('chess-captured-by-white').querySelector('img').src, '/assets/chess/black-knight.png', 'captured piece uses the matching existing asset');
+    assert.equal(document.getElementById('chess-captured-by-black').querySelector('p').textContent, 'None yet', 'a side with no captures keeps its empty state');
+
+    document.dispatchEvent({ type: 'visibilitychange' });
+    await flushUntil(() => capturedPieceNames(document, 'chess-captured-by-black').length === 1);
+    assert.deepEqual(capturedPieceNames(document, 'chess-captured-by-black'), ['white pawn'], 'an en passant position count drop renders the captured pawn');
+
+    document.dispatchEvent({ type: 'visibilitychange' });
+    await flushUntil(() => capturedPieceNames(document, 'chess-captured-by-black').length === 2);
+    assert.deepEqual(capturedPieceNames(document, 'chess-captured-by-white'), ['black knight'], 'a non-capturing promotion does not look like a captured pawn');
+    assert.deepEqual(capturedPieceNames(document, 'chess-captured-by-black'), ['white pawn', 'white rook'], 'a capturing promotion adds only the taken piece in capture order');
+
+    document.dispatchEvent({ type: 'visibilitychange' });
+    await flushUntil(() => gameRequestCount >= 4 && !Object.prototype.hasOwnProperty.call(document.querySelector('[data-chess-game]').dataset, 'loading'));
+    assert.deepEqual(capturedPieceNames(document, 'chess-captured-by-black'), ['white pawn', 'white rook'], 'repeated refreshes recompute captures without duplication');
+
+    document.dispatchEvent({ type: 'visibilitychange' });
+    await flushUntil(() => capturedPieceNames(document, 'chess-captured-by-black').length === 1);
+    assert.deepEqual(capturedPieceNames(document, 'chess-captured-by-black'), ['white pawn'], 'a takeback refresh removes the undone capture');
 }
 });
 
