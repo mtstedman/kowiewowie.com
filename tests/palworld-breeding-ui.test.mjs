@@ -95,7 +95,10 @@ async function planner(viewport = { width: 1280, height: 800 }) {
             },
         };
         const payloads = {
-            'palcalc-db.json': JSON.stringify({ PassiveSkills: [{ Rank: 4, IsStandardPassiveSkill: true, LocalizedNames: { en: 'Swift' } }] }),
+            'palcalc-db.json': JSON.stringify({ PassiveSkills: [
+                { Rank: 4, IsStandardPassiveSkill: true, LocalizedNames: { en: 'Legend' } },
+                { Rank: 4, IsStandardPassiveSkill: true, LocalizedNames: { en: 'Swift' } },
+            ] }),
             'palcalc-breeding.json': '{}',
             'pal-thumbnails.json': JSON.stringify({ image: '/sprite.png', cell: 48, columns: 3, rows: 1, sprites: { lamball: { index: 0 }, cattiva: { index: 1 }, chikipi: { index: 2 } } }),
         };
@@ -153,6 +156,43 @@ test('results reveal, become stale without losing the route, and update from cur
     assert.equal(await results.getAttribute('data-route-state'), 'current');
     assert.equal(await page.locator('#palworld-find-route').textContent(), 'Find route');
     assert.match(await page.locator('#palworld-route-tree').textContent(), /Cattiva/);
+});
+
+test('failed updates retain the last route until a successful retry replaces it', async (t) => {
+    const { browser, page } = await planner();
+    t.after(() => browser.close());
+
+    await selectTarget(page);
+    await queue(page, success());
+    await submitAndWait(page);
+    const previousRoute = await page.locator('#palworld-route-tree').innerHTML();
+    const previousSummary = await page.locator('#palworld-route-summary').innerHTML();
+
+    await selectTarget(page, 'Cattiva');
+    assert.equal(await page.locator('.palworld-results').getAttribute('data-route-state'), 'stale');
+    await queue(page, { kind: 'result', value: { ok: false, message: 'No route for this setup.' } });
+    await submitAndWait(page, 'No route for this setup.');
+    assert.equal(await page.locator('.palworld-results').getAttribute('data-route-state'), 'stale');
+    assert.equal(await page.locator('#palworld-route-tree').innerHTML(), previousRoute);
+    assert.equal(await page.locator('#palworld-route-summary').innerHTML(), previousSummary);
+    assert.equal(await page.locator('#palworld-route-summary').isVisible(), true);
+    assert.equal(await page.locator('#palworld-find-route').textContent(), 'Update route');
+    assert.equal(await page.locator('#palworld-find-route').isEnabled(), true);
+
+    await queue(page, { kind: 'throw', message: 'retry failed' });
+    await submitAndWait(page, 'Unable to find a route: retry failed');
+    assert.equal(await page.locator('.palworld-results').getAttribute('data-route-state'), 'stale');
+    assert.equal(await page.locator('#palworld-route-tree').innerHTML(), previousRoute);
+    assert.equal(await page.locator('#palworld-route-summary').innerHTML(), previousSummary);
+    assert.equal(await page.locator('#palworld-find-route').textContent(), 'Update route');
+    assert.equal(await page.locator('#palworld-find-route').isEnabled(), true);
+
+    await queue(page, success({ type: 'source', pal: 'cattiva', traits: [] }));
+    await submitAndWait(page);
+    assert.equal(await page.locator('.palworld-results').getAttribute('data-route-state'), 'current');
+    assert.notEqual(await page.locator('#palworld-route-tree').innerHTML(), previousRoute);
+    assert.match(await page.locator('#palworld-route-tree').textContent(), /Cattiva/);
+    assert.equal(await page.locator('#palworld-find-route').textContent(), 'Find route');
 });
 
 test('cancelled work cannot reveal an obsolete result and a failed attempt can be retried', async (t) => {
@@ -218,6 +258,78 @@ test('owned row labels and removal focus stay sequential while helper changes re
     assert.equal(await page.evaluate(() => document.activeElement.id), 'palworld-route-status');
 });
 
+
+test('route requests omit blank owned rows while preserving selected traits on valid rows', async (t) => {
+    const { browser, page } = await planner();
+    t.after(() => browser.close());
+
+    await selectTarget(page);
+    await page.locator('.palworld-trait-fields select').first().selectOption('Swift');
+    await queue(page, success());
+    await submitAndWait(page);
+    assert.deepEqual(await page.evaluate(() => window.__requests[0]), {
+        target: 'lamball',
+        traits: ['Swift'],
+        sources: [],
+        excluded: [],
+    });
+
+    await page.locator('#palworld-add-source').click();
+    const validRow = page.locator('.palworld-source').nth(1);
+    await validRow.locator('input[type="search"]').fill('Cattiva');
+    await validRow.locator('.palworld-picker-matches button').first().click();
+    await validRow.getByRole('checkbox', { name: 'Swift' }).check();
+    await queue(page, success());
+    await submitAndWait(page);
+    assert.deepEqual(await page.evaluate(() => window.__requests[1]), {
+        target: 'lamball',
+        traits: ['Swift'],
+        sources: [{ id: 'palworld-source-2', pal: 'cattiva', traits: ['Swift'] }],
+        excluded: [],
+    });
+});
+
+test('desired passives stay unique and owned selections follow passive identity', async (t) => {
+    const { browser, page } = await planner();
+    t.after(() => browser.close());
+
+    const selects = page.locator('.palworld-trait-fields select');
+    await selects.nth(0).selectOption('Swift');
+    assert.equal(await selects.nth(1).locator('option[value="Swift"]').evaluate((option) => option.disabled), true);
+    await selects.nth(1).selectOption('Legend');
+
+    const source = page.locator('.palworld-source').first();
+    await source.getByRole('checkbox', { name: 'Swift' }).check();
+    await source.getByRole('checkbox', { name: 'Legend' }).check();
+    await selects.nth(0).selectOption('');
+    assert.deepEqual(await source.locator('.palworld-checkbox span').allTextContents(), ['Legend']);
+    assert.equal(await source.getByRole('checkbox', { name: 'Legend' }).isChecked(), true);
+    assert.equal(await selects.nth(2).locator('option[value="Swift"]').evaluate((option) => option.disabled), false);
+
+    await selects.nth(2).selectOption('Swift');
+    assert.deepEqual(await source.locator('.palworld-checkbox span').allTextContents(), ['Legend', 'Swift']);
+    assert.equal(await source.getByRole('checkbox', { name: 'Legend' }).isChecked(), true);
+    assert.equal(await source.getByRole('checkbox', { name: 'Swift' }).isChecked(), false);
+    await page.evaluate(() => {
+        const inputs = document.querySelectorAll('.palworld-trait-fields select');
+        inputs[0].value = 'Swift';
+        inputs[0].dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    assert.equal(await selects.nth(0).inputValue(), '');
+    assert.deepEqual(await source.locator('.palworld-checkbox span').allTextContents(), ['Legend', 'Swift']);
+
+    await selectTarget(page);
+    await source.locator('input[type="search"]').fill('Cattiva');
+    await source.locator('.palworld-picker-matches button').first().click();
+    await queue(page, success());
+    await submitAndWait(page);
+    assert.deepEqual(await page.evaluate(() => window.__requests[0]), {
+        target: 'lamball',
+        traits: ['Legend', 'Swift'],
+        sources: [{ id: 'palworld-source-1', pal: 'cattiva', traits: ['Legend'] }],
+        excluded: [],
+    });
+});
 
 test('desktop workspace keeps setup beside the route and bounds a large owned collection', async (t) => {
     const { browser, page } = await planner({ width: 1280, height: 800 });

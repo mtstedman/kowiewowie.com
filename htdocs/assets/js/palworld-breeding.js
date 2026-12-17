@@ -497,8 +497,32 @@
         targetPicker.input.focus();
     }
 
+    function desiredTraits() {
+        const seen = new Set();
+        return traitInputs.map(function (input) { return input.value.trim(); }).filter(function (trait) {
+            if (!trait || seen.has(trait)) return false;
+            seen.add(trait);
+            return true;
+        });
+    }
+
+    function syncTraitSelectOptions(changedInput) {
+        const changedTrait = changedInput && changedInput.value.trim();
+        if (changedTrait && traitInputs.some(function (input) {
+            return input !== changedInput && input.value.trim() === changedTrait;
+        })) {
+            changedInput.value = '';
+        }
+        const selected = new Set(desiredTraits());
+        traitInputs.forEach(function (input) {
+            Array.from(input.options).forEach(function (option) {
+                option.disabled = Boolean(option.value && option.value !== input.value && selected.has(option.value));
+            });
+        });
+    }
+
     function updateSetupSummaries() {
-        const traitCount = traitInputs.filter(function (input) { return input.value.trim(); }).length;
+        const traitCount = desiredTraits().length;
         targetSummary.textContent = targetPicker && targetPicker.key ? targetPicker.input.value : 'Not selected';
         addonsSummary.textContent = traitCount ? traitCount + (traitCount === 1 ? ' passive' : ' passives') : 'None selected';
         ownedSummary.textContent = sources.length + (sources.length === 1 ? ' row' : ' rows');
@@ -780,27 +804,25 @@
 
     function refreshSourceTraits(source) {
         source.traitChoices.replaceChildren();
-        let count = 0;
-        traitInputs.forEach(function (input, index) {
-            const trait = input.value.trim();
-            if (!trait) {
-                source.traitSlots.delete(index);
-                return;
-            }
-            count += 1;
+        const traits = desiredTraits();
+        const wanted = new Set(traits);
+        source.selectedTraits.forEach(function (trait) {
+            if (!wanted.has(trait)) source.selectedTraits.delete(trait);
+        });
+        traits.forEach(function (trait) {
             const label = element('label', 'palworld-checkbox');
             const checkbox = element('input');
             checkbox.type = 'checkbox';
-            checkbox.checked = source.traitSlots.has(index);
+            checkbox.checked = source.selectedTraits.has(trait);
             checkbox.addEventListener('change', function () {
-                if (checkbox.checked) source.traitSlots.add(index);
-                else source.traitSlots.delete(index);
+                if (checkbox.checked) source.selectedTraits.add(trait);
+                else source.selectedTraits.delete(trait);
                 invalidate();
             });
             label.append(checkbox, element('span', '', trait));
             source.traitChoices.append(label);
         });
-        if (!count) source.traitChoices.append(element('p', 'palworld-help', 'Choose desired passives in step 2 to add checkboxes here.'));
+        if (!traits.length) source.traitChoices.append(element('p', 'palworld-help', 'Choose desired passives in step 2 to add checkboxes here.'));
     }
 
     function updateSourceLabels() {
@@ -825,7 +847,7 @@
         traits.append(element('legend', '', 'Desired passives carried'));
         const traitChoices = element('div', 'palworld-trait-choices');
         traits.append(traitChoices);
-        const source = { id: id, row: row, legend: legend, picker: picker, traitChoices: traitChoices, traitSlots: new Set(), remove: null };
+        const source = { id: id, row: row, legend: legend, picker: picker, traitChoices: traitChoices, selectedTraits: new Set(), remove: null };
         const remove = button('Remove owned Pal', function () {
             const index = sources.indexOf(source);
             sources.splice(index, 1);
@@ -910,18 +932,17 @@
         clearTargetError();
         attempted = true;
         const generation = ++routeGeneration;
-        const labels = traitInputs.map(function (input) { return input.value.trim(); });
-        const wantedTraits = labels.filter(Boolean);
+        const wantedTraits = desiredTraits();
         const request = {
             target: targetPicker.key,
             traits: wantedTraits,
             sources: sources.filter(function (source) {
-                return wantedTraits.length || source.picker.key;
+                return source.picker.key;
             }).map(function (source) {
                 return {
                     id: source.id,
                     pal: source.picker.key,
-                    traits: Array.from(source.traitSlots).map(function (index) { return labels[index]; }).filter(Boolean)
+                    traits: wantedTraits.filter(function (trait) { return source.selectedTraits.has(trait); })
                 };
             }),
             excluded: Array.from(excluded)
@@ -946,25 +967,30 @@
                 try {
                     const result = (/** @type {typeof globalThis & { PalworldBreeding: PalworldBreedingUiEngine }} */ (globalThis)).PalworldBreeding.findRoute(dataset, request);
                     if (!result.ok) {
-                        clearRoute();
-                        hasSuccessfulRoute = false;
-                        results.dataset.routeState = 'outcome';
-                        routeHeading.textContent = 'Breeding route result';
+                        if (updating) {
+                            markRouteStale();
+                        } else {
+                            clearRoute();
+                            hasSuccessfulRoute = false;
+                            results.dataset.routeState = 'outcome';
+                            routeHeading.textContent = 'Breeding route result';
+                            setSubmitMode(false);
+                        }
                         routeStatus.textContent = result.message;
-                        setSubmitMode(false);
                         return;
                     }
-                    clearRoute();
                     const stage = element('div', 'palworld-tree-stage');
                     const root = element('ol', 'palworld-tree');
                     root.setAttribute('aria-label', 'Breeding route: the target first, then each pal followed by the two parents bred together to make it');
                     root.append(renderNode(result.root, true, wantedTraits.length > 0));
                     stage.append(root);
-                    tree.append(stage);
-                    summary.append(
+                    const summaryItems = [
                         element('span', '', eggFormat.format(result.totalEggs) + ' total expected eggs'),
                         element('span', '', result.stepCount + (result.stepCount === 1 ? ' breeding step' : ' breeding steps'))
-                    );
+                    ];
+                    clearRoute();
+                    tree.append(stage);
+                    summary.append(...summaryItems);
                     summary.hidden = false;
                     hasSuccessfulRoute = true;
                     results.dataset.routeState = 'current';
@@ -977,17 +1003,20 @@
                     fitRoute();
                     routeStatus.textContent = 'Breeding route ready.';
                 } catch (error) {
-                    clearRoute();
-                    hasSuccessfulRoute = false;
-                    results.dataset.routeState = 'outcome';
-                    routeHeading.textContent = 'Breeding route result';
+                    if (updating) {
+                        markRouteStale();
+                    } else {
+                        clearRoute();
+                        hasSuccessfulRoute = false;
+                        results.dataset.routeState = 'outcome';
+                        routeHeading.textContent = 'Breeding route result';
+                        setSubmitMode(false);
+                    }
                     routeStatus.textContent = 'Unable to find a route: ' + (error instanceof Error ? error.message : 'Please try again.');
-                    setSubmitMode(false);
                 } finally {
                     if (generation !== routeGeneration) return;
                     results.setAttribute('aria-busy', 'false');
                     submitButton.disabled = false;
-                    setSubmitMode(false);
                 }
             }, 0);
         });
@@ -1037,6 +1066,7 @@
             select.replaceChildren(blank, ...options);
             select.value = '';
         });
+        syncTraitSelectOptions();
     }
 
     // Lets a status message paint before synchronous parsing; the timer covers background tabs.
@@ -1376,15 +1406,11 @@
     mobileWorkspace.addEventListener('change', syncWorkspaceView);
     syncWorkspaceView();
     form.addEventListener('input', invalidate);
-    traitInputs.forEach(function (input, index) {
-        let previous = input.value;
+    traitInputs.forEach(function (input) {
         input.addEventListener('change', function () {
-            // A different passive in this slot must not inherit the old passive's checkmarks.
-            if (input.value !== previous) {
-                sources.forEach(function (source) { source.traitSlots.delete(index); });
-                previous = input.value;
-            }
+            syncTraitSelectOptions(input);
             sources.forEach(refreshSourceTraits);
+            updateAddonsSummary();
         });
     });
     addSourceButton.addEventListener('click', function () { addSource(true); });

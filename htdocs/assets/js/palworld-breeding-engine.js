@@ -381,6 +381,7 @@
       return invalid('The request needs a list of source pals.');
     }
     var sources = [];
+    var sourceIds = new Set();
     var carried = 0;
     for (i = 0; i < sourcesIn.length; i++) {
       var given = sourcesIn[i];
@@ -393,6 +394,10 @@
       if (typeof id !== 'string') {
         return invalid(place + ' needs a text id.');
       }
+      if (sourceIds.has(id)) {
+        return invalid(place + ' repeats the source id "' + id + '". Every source pal needs a unique id.');
+      }
+      sourceIds.add(id);
       var pal = palIndex(dataset, given.pal);
       if (pal < 0) {
         return invalid(place + ' uses the unknown pal "' + show(given.pal) + '".');
@@ -442,7 +447,10 @@
       }
       for (i = 0; i < excludedIn.length; i++) {
         var excludedIndex = palIndex(dataset, excludedIn[i]);
-        if (excludedIndex >= 0) excluded[excludedIndex] = 1;
+        if (excludedIndex < 0) {
+          return invalid('Unknown excluded pal "' + show(excludedIn[i]) + '".');
+        }
+        excluded[excludedIndex] = 1;
       }
     }
 
