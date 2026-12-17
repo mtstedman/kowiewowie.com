@@ -155,10 +155,12 @@ dangling row) and stores, per export version:
   keep their node ID without a foreign key, because the two dangling Druid pairs described
   below name nodes that do not exist.
 
-Not imported, because nothing in the planner reads them: icons and art, `group`/`orbit`/
+Not imported, because nothing in the planner reads them from the API: icons and art, `group`/`orbit`/
 `orbitIndex` after edge geometry is derived, per-node `in`, flavour text, `recipe`, `granted*`
-attributes and skills, `isGenericAttribute`, `isBlighted`, `hideConnection`, point-grant fields,
-and the contents of `variantEffects` beyond their validated effect IDs.
+attributes and skills, `isGenericAttribute`, `isBlighted`, point-grant fields, and the contents of
+`variantEffects` beyond their validated effect IDs. `hideConnection` also stays out of the database
+and API; the art-manifest generator reads it directly from the pinned export so the renderer can
+suppress those edges without changing the allocation graph.
 
 `GET /api/v1/poe2/tree` rebuilds the export layout from these rows (`classes`, `nodes`,
 `edges`, `skillOverrides`): `kind` becomes the single export flag `nodeKind()` maps back to it,

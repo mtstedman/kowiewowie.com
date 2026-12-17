@@ -579,6 +579,17 @@ export function findConnection(model, allocatedNodeIds, targetNodeId) {
     const validation = model.validateAllocation(allocated);
     if (!validation.valid) return fail(validation.reason || 'The current allocation is not legal.');
     const owned = new Set([...roots, ...allocated]);
+    const connectedOwned = new Set(roots);
+    const outgoing = new Map(model.nodes.map((node) => [node.id, []]));
+    for (const [from, to] of rules.supportEdges) outgoing.get(from).push(to);
+    const queue = [...roots];
+    for (let head = 0; head < queue.length; head += 1) {
+      for (const to of outgoing.get(queue[head])) {
+        if (!owned.has(to) || connectedOwned.has(to)) continue;
+        connectedOwned.add(to);
+        queue.push(to);
+      }
+    }
     const chosen = new Map();
     for (const id of owned) {
       const parent = rules.choiceParents[id];
@@ -602,17 +613,23 @@ export function findConnection(model, allocatedNodeIds, targetNodeId) {
     if (blocked.has(targetNodeId)) return fail('That node conflicts with an already allocated choice option.');
     const connectionModel = {
       nodes: model.nodes.filter((node) => !blocked.has(node.id)),
-      rootIds: [...owned].sort(),
+      rootIds: [...connectedOwned].sort(),
       routeRules: {
         ...rules,
         supportEdges: rules.supportEdges.filter(([from, to]) => !blocked.has(from) && !blocked.has(to)),
       },
-      validateAllocation: (nodeIds) => model.validateAllocation([...allocated, ...nodeIds]),
-      pointCost: (nodeIds) => model.pointCost(nodeIds),
+      validateAllocation: (nodeIds) => model.validateAllocation([...new Set([...allocated, ...nodeIds])]),
+      pointCost: (nodeIds) => model.pointCost(nodeIds.filter((id) => !owned.has(id))),
     };
     const result = solve(connectionModel, [targetNodeId]);
     if (!result.ok) return fail(result.reason || NO_ROUTE);
-    return { ...result, exact: result.exact === true };
+    const nodeIds = result.nodeIds.filter((id) => !owned.has(id));
+    return {
+      ...result,
+      nodeIds,
+      pointCost: model.pointCost(nodeIds),
+      exact: result.exact === true,
+    };
   } catch (error) {
     return fail(error instanceof Error && error.message ? error.message : 'A connection could not be computed for this input.');
   }

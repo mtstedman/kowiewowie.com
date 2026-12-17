@@ -77,6 +77,7 @@ test('duplicates collapse and a must-have is never also considered', async () =>
 
 test('text that is not a code is refused before decoding', async () => {
   assert.equal(extractBuildCode('https://example.com/'), null);
+  assert.equal(extractBuildCode('#build=%'), null);
   await rejects(decodeBuildCode(''), /Paste a build code/);
   await rejects(decodeBuildCode('hello'), /Paste a build code/);
   await rejects(decodeBuildCode('poe2b1.not*base64'), /characters a code never has/);

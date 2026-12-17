@@ -46,6 +46,14 @@ test('every drawable passive in the export has an icon, and every icon fits its 
   for (const [x, y, iconW, iconH] of TREE_ART.icons) assert.ok(x + iconW <= w && y + iconH <= h);
 });
 
+test('manifest records exactly the connections hidden by the export', () => {
+  const data = JSON.parse(readFileSync(new URL('../database/data/poe2-passive-tree/data.json', import.meta.url), 'utf8'));
+  const hiddenConnections = Object.keys(data.nodes)
+    .filter((key) => data.nodes[key].hideConnection === true)
+    .sort((a, b) => Number(a) - Number(b));
+  assert.deepEqual(TREE_ART.hiddenConnections, hiddenConnections);
+});
+
 test('every playable class and ascendancy has art and a recorded cluster centre', () => {
   const data = JSON.parse(readFileSync(new URL('../database/data/poe2-passive-tree/data.json', import.meta.url), 'utf8'));
   for (const option of data.classes.filter((entry) => (entry.ascendancies || []).length > 0)) {

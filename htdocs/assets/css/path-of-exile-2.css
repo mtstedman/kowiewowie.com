@@ -514,7 +514,7 @@
     display: none;
 }
 
-.poe2-tree.is-art .poe2-node-art {
+.poe2-tree.is-art .poe2-node.has-art .poe2-node-art {
     display: inline;
 }
 
@@ -528,13 +528,6 @@
     filter: none;
 }
 
-.poe2-tree.is-art .poe2-node.has-art:hover .poe2-node-body,
-.poe2-tree.is-art .poe2-node.has-art:focus-visible .poe2-node-body,
-.poe2-tree.is-art .poe2-node.has-art.is-selected .poe2-node-body {
-    stroke: #ffffff;
-    stroke-width: 2.5px;
-}
-
 .poe2-tree.is-art .poe2-node.has-art.is-considered .poe2-node-body {
     stroke: #2dd4bf;
     stroke-width: 2px;
@@ -542,6 +535,13 @@
 
 .poe2-tree.is-art .poe2-node.has-art.is-must-have .poe2-node-body {
     stroke: #ff4fa3;
+    stroke-width: 2.5px;
+}
+
+.poe2-tree.is-art .poe2-node.has-art:hover .poe2-node-body,
+.poe2-tree.is-art .poe2-node.has-art:focus-visible .poe2-node-body,
+.poe2-tree.is-art .poe2-node.has-art.is-selected .poe2-node-body {
+    stroke: #ffffff;
     stroke-width: 2.5px;
 }
 

@@ -6,15 +6,15 @@
 // @ts-ignore
 import * as treeData from './tree-data.js?v=2dec32b83a6c';
 // @ts-ignore
-import * as optimizer from './optimizer.js?v=a6b98e12335a';
+import * as optimizer from './optimizer.js?v=d39fbf3013a7';
 // @ts-ignore
 import * as buildsApi from './builds-api.js?v=14de1306bb90';
 // @ts-ignore
-import * as buildCode from './build-code.js?v=02a4b54f54ec';
+import * as buildCode from './build-code.js?v=8e57f78d8ca4';
 // @ts-ignore
 import * as inventoryModule from './inventory.js?v=710599b204ac';
 // @ts-ignore
-import * as treeArt from './tree-art.js?v=5ab9dbccb9e6';
+import * as treeArt from './tree-art.js?v=7ad1be4bc152';
 
 const { loadTree, buildAllocationModel, summarizeRouteBonuses } = /** @type {typeof import('./tree-data.js')} */ (treeData);
 const { findMinimalRoute, findConnection } = /** @type {typeof import('./optimizer.js')} */ (optimizer);
@@ -197,6 +197,8 @@ const state = {
   view: { x: 0, y: 0, scale: 1 },
   bounds: null,
   fitScale: MIN_SCALE,
+  viewFitted: false,
+  viewSize: null,
   renderedScale: null,
   drag: null,
   // Node whose tooltip is showing, or null.
@@ -487,25 +489,53 @@ function loadSavedBuild(build) {
   applyBuild(build, { report: setSavedBuildStatus, origin: 'saved', savedId: build.id });
 }
 
+function buildVersionNote(build, origin) {
+  return !build.tree_version || build.tree_version === state.data.version
+    ? ''
+    : ` ${origin === 'saved' ? 'Saved' : 'Shared'} export ${build.tree_version} differs from loaded export ${state.data.version}.`;
+}
+
 // Puts a build into the planner: one of the visitor's saved builds, or one
 // decoded from a share code (which has no saved id, so saving it makes a new
 // build). Returns whether it loaded.
 function applyBuild(build, { report, origin, savedId }) {
-  if (state.buildsBusy || !plannerUsable()) return false;
+  if (state.buildsBusy) {
+    report(`The planner is busy with saved builds. Try loading the ${origin} build again when it finishes.`, true);
+    return false;
+  }
+  if (!plannerUsable()) {
+    report(`Wait until the planner is ready before loading the ${origin} build.`, true);
+    return false;
+  }
+
+  const versionNote = buildVersionNote(build, origin);
   let inventory;
   try {
     inventory = normalizeInventory(build.inventory);
   } catch (error) {
-    report(error instanceof Error ? error.message : `The ${origin} inventory is invalid.`, true);
+    report(`${error instanceof Error ? error.message : `The ${origin} inventory is invalid.`}${versionNote}`, true);
     return false;
   }
   const classOption = state.data.classes.find((option) => option.id === build.class_id);
   if (!classOption) {
-    report(`The ${origin} class ${build.class_id} is not available in this tree export.`, true);
+    report(`The ${origin} class ${build.class_id} is not available in this tree export.${versionNote}`, true);
     return false;
   }
   if (build.ascendancy_id && !classOption.ascendancies.some((option) => option.id === build.ascendancy_id)) {
-    report(`The ${origin} ascendancy ${build.ascendancy_id} is not available for ${classOption.name}.`, true);
+    report(`The ${origin} ascendancy ${build.ascendancy_id} is not available for ${classOption.name}.${versionNote}`, true);
+    return false;
+  }
+
+  let nextModel;
+  try {
+    nextModel = buildAllocationModel(state.data, build.class_id, build.ascendancy_id || null);
+  } catch (error) {
+    report(`${savedBuildErrorText(error, `The ${origin} build could not be loaded with this tree export.`)}${versionNote}`, true);
+    return false;
+  }
+  const validation = nextModel.validateAllocation(build.allocated_node_ids);
+  if (!validation.valid) {
+    report(`${validation.reason || `The ${origin} allocation is not valid for this tree export.`}${versionNote}`, true);
     return false;
   }
 
@@ -513,18 +543,9 @@ function applyBuild(build, { report, origin, savedId }) {
   try {
     elements.classSelect.value = build.class_id;
     populateAscendancies(build.ascendancy_id || '');
-    if (!rebuildModel(build.class_id, build.ascendancy_id, false)) {
-      report(`The ${origin} build could not be loaded with this tree export.`, true);
-      return false;
-    }
+    rebuildModel(build.class_id, build.ascendancy_id, false, nextModel);
     state.loadedBuildId = null;
     syncSavedBuildControls();
-
-    const validation = state.model.validateAllocation(build.allocated_node_ids);
-    if (!validation.valid) {
-      report(validation.reason || `The ${origin} allocation is not valid for this tree export.`, true);
-      return false;
-    }
 
     state.inventory = inventory;
     renderInventoryManager();
@@ -542,9 +563,6 @@ function applyBuild(build, { report, origin, savedId }) {
     state.loadedBuildId = savedId;
     syncSavedBuildControls();
 
-    const versionNote = !build.tree_version || build.tree_version === state.data.version
-      ? ''
-      : ` ${origin === 'saved' ? 'Saved' : 'Shared'} export ${build.tree_version} differs from loaded export ${state.data.version}.`;
     if (origin === 'saved') {
       report(`${build.build_name} loaded for ${build.character_name}.${versionNote}`);
     } else {
@@ -603,21 +621,25 @@ async function copyShare(kind) {
 async function importShared(text) {
   try {
     const build = await decodeBuildCode(text);
+    const attempted = !state.buildsBusy && plannerUsable();
     // The share panel can sit below the fold, so the page status repeats the result.
     if (applyBuild(build, { report: setShareStatus, origin: 'shared', savedId: null })) setStatus(elements.shareStatus.textContent);
+    return attempted;
   } catch (error) {
     setShareStatus(error instanceof Error ? error.message : 'That build code could not be read.', true);
+    return true;
   }
 }
 
 // A share link (#build=<code>) loads its build once the tree is ready, then
-// drops the code from the address so a reload keeps the visitor's own changes.
+// drops the code from the address after an import attempt so a reload keeps the
+// visitor's own changes. If saved-build work is in progress, leave it to retry.
 async function importFromLocation() {
   if (extractBuildCode(window.location.hash) === null) return;
   const sharePanel = elements.shareStatus.closest('details');
   if (sharePanel) sharePanel.open = true;
-  await importShared(window.location.hash);
-  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  const attempted = await importShared(window.location.hash);
+  if (attempted) window.history.replaceState(null, '', window.location.pathname + window.location.search);
 }
 
 async function removeSavedBuild(build) {
@@ -1203,6 +1225,7 @@ function clearRoute() {
   state.route = null;
   renderRouteSummary();
   updateGraphState();
+  renderMustHaves();
   setRouteStatus('Route cleared. Must-have passives are still marked.');
   setStatus('Route cleared. Allocations reset; must-have passives are kept.');
 }
@@ -1288,6 +1311,17 @@ function populateAscendancies(preferredId = '') {
   elements.ascendancySelect.value = options.some((option) => option.id === preferredId) ? preferredId : '';
 }
 
+function resizeNode(parts, scale, showArt, density) {
+  const radius = Math.max(parts.radius, Math.max(0.55, parts.screenRadius * density) / scale);
+  const shown = shownRadius(parts, radius, showArt);
+  // With art showing, the body circle becomes the hit target and the
+  // selection ring just outside the frame.
+  parts.circle.setAttribute('r', String(shown === radius ? radius : shown * 1.08));
+  if (parts.kindRing) parts.kindRing.setAttribute('r', String(radius * 0.55));
+  if (parts.halo) parts.halo.setAttribute('r', String(haloRadius(shown, scale)));
+  parts.label.setAttribute('y', String(-shown - 14));
+}
+
 function applyTransform() {
   const { x, y, scale } = state.view;
   elements.viewport.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`);
@@ -1299,21 +1333,12 @@ function applyTransform() {
   const density = Math.min(1, scale / 0.025);
   elements.tree.style.setProperty('--poe2-node-stroke', String(0.4 * density));
   elements.tree.style.setProperty('--poe2-edge-stroke', String(0.35 * density));
-  for (const parts of state.nodeElements.values()) {
-    const radius = Math.max(parts.radius, Math.max(0.55, parts.screenRadius * density) / scale);
-    const shown = shownRadius(parts, radius, showArt);
-    // With art showing, the body circle becomes the hit target and the
-    // selection ring just outside the frame.
-    parts.circle.setAttribute('r', String(shown === radius ? radius : shown * 1.08));
-    if (parts.kindRing) parts.kindRing.setAttribute('r', String(radius * 0.55));
-    if (parts.halo) parts.halo.setAttribute('r', String(haloRadius(shown, scale)));
-    parts.label.setAttribute('y', String(-shown - 14));
-  }
+  for (const parts of state.nodeElements.values()) resizeNode(parts, scale, showArt, density);
 }
 
 // The radius a node is drawn at: its frame when art is showing, else its dot.
 function shownRadius(parts, dotRadius, showArt) {
-  return showArt && parts.artRadius ? parts.artRadius : dotRadius;
+  return showArt && parts.group.classList.contains('has-art') && parts.artRadius ? parts.artRadius : dotRadius;
 }
 
 // A must-have halo stays at least 6 screen pixels wider than its node, so it
@@ -1357,24 +1382,32 @@ function selectionBounds() {
   return { minX: minX - margin, minY: minY - margin, maxX: maxX + margin, maxY: maxY + margin };
 }
 
-function fitTree() {
-  if (!state.bounds) return;
-  const { width, height } = svgSize();
+function scaleForBounds(bounds, width, height) {
   const padding = Math.min(32, width / 4, height / 4);
-  const scaleFor = (bounds) => Math.min(
+  return Math.min(
     (width - padding) / Math.max(bounds.maxX - bounds.minX, 1),
     (height - padding) / Math.max(bounds.maxY - bounds.minY, 1),
   );
-  // The whole-tree fit stays the zoom-out floor. A lower clamp would crop the
-  // tree on narrow panels instead of fitting it.
-  state.fitScale = Math.min(MAX_SCALE, scaleFor(state.bounds));
+}
+
+function refreshFitScale(width, height) {
+  state.fitScale = Math.min(MAX_SCALE, scaleForBounds(state.bounds, width, height));
+}
+
+function fitTree() {
+  if (!state.bounds) return;
+  const { width, height } = svgSize();
+  refreshFitScale(width, height);
   const selection = selectionBounds();
   const target = selection || state.bounds;
   state.view.scale = selection
-    ? Math.max(state.fitScale, Math.min(FIT_MAX_SCALE, scaleFor(selection)))
+    ? Math.max(state.fitScale, Math.min(FIT_MAX_SCALE, scaleForBounds(selection, width, height)))
     : state.fitScale;
   state.view.x = width / 2 - ((target.minX + target.maxX) / 2) * state.view.scale;
   state.view.y = height / 2 - ((target.minY + target.maxY) / 2) * state.view.scale;
+  state.viewFitted = true;
+  state.viewSize = { width, height };
+  hideTooltip();
   applyTransform();
 }
 
@@ -1388,6 +1421,7 @@ function zoomAt(factor, screenX, screenY) {
   state.view.scale = nextScale;
   state.view.x = screenX - worldX * nextScale;
   state.view.y = screenY - worldY * nextScale;
+  state.viewFitted = false;
   applyTransform();
 }
 
@@ -1486,20 +1520,37 @@ async function drainSlices() {
     const url = canvas.toDataURL('image/png');
     const waiting = artSlices.get(key);
     artSlices.set(key, url);
-    for (const element of waiting) {
-      if (element.dataset.sprite === key) element.setAttribute('href', url);
-    }
+    for (const element of waiting) applySprite(element, key, url);
   }
   if (sliceQueue.length > 0) sliceTimer = window.setTimeout(drainSlices);
+}
+
+function setFrameArtAvailable(element, available) {
+  if (!element.classList.contains('poe2-node-frame')) return;
+  const group = element.parentElement;
+  if (!group) return;
+  group.classList.toggle('has-art', available);
+  const parts = state.nodeElements.get(group.dataset.nodeId);
+  if (!parts) return;
+  const { scale } = state.view;
+  resizeNode(parts, scale, elements.tree.classList.contains('is-art'), Math.min(1, scale / 0.025));
+}
+
+function applySprite(element, key, url) {
+  if (element.dataset.sprite !== key) return;
+  element.setAttribute('href', url);
+  setFrameArtAvailable(element, true);
 }
 
 // Points a node <image> at a sprite; it fills in once the sprite is cut.
 function setSprite(element, image, rect) {
   const key = `${image.url}#${rect.join(',')}`;
   element.dataset.sprite = key;
+  element.removeAttribute('href');
+  setFrameArtAvailable(element, false);
   const slice = artSlices.get(key);
   if (typeof slice === 'string') {
-    element.setAttribute('href', slice);
+    applySprite(element, key, slice);
   } else if (slice) {
     slice.push(element);
   } else {
@@ -1558,9 +1609,10 @@ function edgeArcPath(from, to, arc) {
   const radius = Math.hypot(ax, ay);
   const endRadius = Math.hypot(bx, by);
   const chord = Math.hypot(to.x - from.x, to.y - from.y);
-  if (radius === 0 || chord === 0 || chord > 2 * radius || Math.abs(radius - endRadius) > 0.2) return null;
+  if (radius === 0 || chord === 0 || chord > 2 * radius + 0.2 || Math.abs(radius - endRadius) > 0.2) return null;
+  const arcRadius = Math.max(radius, chord / 2);
   const sweep = ax * by - ay * bx >= 0 ? 1 : 0;
-  return `M ${from.x} ${from.y} A ${radius} ${radius} 0 0 ${sweep} ${to.x} ${to.y}`;
+  return `M ${from.x} ${from.y} A ${arcRadius} ${arcRadius} 0 0 ${sweep} ${to.x} ${to.y}`;
 }
 
 function buildGraph(focusNodeId = null) {
@@ -1591,9 +1643,12 @@ function buildGraph(focusNodeId = null) {
   state.bounds = { minX, minY, maxX, maxY };
 
   const edgeFragment = document.createDocumentFragment();
+  const hiddenConnections = new Set(TREE_ART.hiddenConnections);
   for (const [edgeIndex, [fromId, toId]] of state.model.edges.entries()) {
     const from = state.nodeById.get(fromId);
     const to = state.nodeById.get(toId);
+    // Hidden connections remain in the allocation model but are not drawn.
+    if (hiddenConnections.has(toId)) continue;
     // The class-to-ascendancy link only joins the two allocation trees; the
     // game draws no line across the map for it.
     if (from.domain !== to.domain) continue;
@@ -1659,7 +1714,7 @@ function buildGraph(focusNodeId = null) {
     if (icon) group.append(icon);
     if (frame) {
       group.append(frame);
-      group.classList.add('has-art');
+      if (frame.hasAttribute('href')) group.classList.add('has-art');
     }
     const artRadius = frame ? Number(frame.getAttribute('width')) / 2 : 0;
 
@@ -1683,7 +1738,7 @@ function buildGraph(focusNodeId = null) {
     // Zoom onto a node of interest (e.g. a newly selected ascendancy's start
     // node inside the start ring) after the fit settles, so the fit doesn't
     // override it.
-    if (focusNodeId) centerNode(focusNodeId);
+    if (focusNodeId) centerNode(focusNodeId, false);
   });
 }
 
@@ -1935,7 +1990,9 @@ function activateNode(nodeId) {
   // to connect to; with nothing allocated a click only selects.
   if (!state.model || !state.nodeById.has(nodeId) || state.allocated.size === 0
     || state.computing || state.rootIds.has(nodeId) || state.allocated.has(nodeId)) return;
-  const result = findConnection(state.model, [...state.allocated], nodeId);
+  const result = currentAvailability().has(nodeId)
+    ? { ok: true, nodeIds: [nodeId], reason: null }
+    : findConnection(state.model, [...state.allocated], nodeId);
   if (!result.ok) {
     setStatus(result.reason || 'That node could not be connected to the allocated tree.', true);
     return;
@@ -1949,15 +2006,16 @@ function activateNode(nodeId) {
     : `${nodeName(nodeId)} allocated.`);
 }
 
-function centerNode(nodeId) {
+function centerNode(nodeId, focus = true) {
   const node = state.nodeById.get(nodeId);
   if (!node) return;
   const { width, height } = svgSize();
   state.view.scale = Math.max(state.view.scale, 0.22);
   state.view.x = width / 2 - node.x * state.view.scale;
   state.view.y = height / 2 - node.y * state.view.scale;
+  state.viewFitted = false;
   applyTransform();
-  selectNode(nodeId, true);
+  selectNode(nodeId, focus);
 }
 
 function tryAllocationChange() {
@@ -2008,11 +2066,11 @@ function prunedAllocation(remaining) {
   return state.model.validateAllocation([...kept]).valid ? kept : null;
 }
 
-function rebuildModel(classId, ascendancyId, announce = true) {
+function rebuildModel(classId, ascendancyId, announce = true, preparedModel = null) {
   const nextAscendancyId = ascendancyId || null;
   let nextModel;
   try {
-    nextModel = buildAllocationModel(state.data, classId, nextAscendancyId);
+    nextModel = preparedModel || buildAllocationModel(state.data, classId, nextAscendancyId);
   } catch (error) {
     elements.classSelect.value = state.classId || elements.classSelect.value;
     populateAscendancies(state.ascendancyId || '');
@@ -2173,6 +2231,7 @@ elements.resetButton.addEventListener('click', () => {
   state.route = null;
   renderRouteSummary();
   updateGraphState();
+  renderMustHaves();
   setRouteStatus('Allocations reset. Mark must-have nodes to find another route.');
   setStatus('All allocated nodes reset. Starting nodes remain implicit and free.');
 });
@@ -2188,7 +2247,7 @@ elements.zoomOut.addEventListener('click', () => {
 });
 
 elements.tree.addEventListener('wheel', (event) => {
-  if (!state.model) return;
+  if (!state.model || event.deltaY === 0) return;
   event.preventDefault();
   // Zooming moves the tree under the pointer; the next pointermove re-shows it.
   hideTooltip();
@@ -2198,34 +2257,49 @@ elements.tree.addEventListener('wheel', (event) => {
 
 elements.tree.addEventListener('pointerdown', (event) => {
   if (!state.model || event.button !== 0) return;
-  state.drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: state.view.x, originY: state.view.y, moved: false };
+  state.drag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    lastX: event.clientX,
+    lastY: event.clientY,
+    moved: false,
+  };
   elements.tree.setPointerCapture(event.pointerId);
   elements.tree.classList.add('is-dragging');
 });
 
 elements.tree.addEventListener('pointermove', (event) => {
   if (!state.drag || state.drag.pointerId !== event.pointerId) return;
-  const dx = event.clientX - state.drag.startX;
-  const dy = event.clientY - state.drag.startY;
-  if (Math.abs(dx) + Math.abs(dy) > 4) {
+  const fromStartX = event.clientX - state.drag.startX;
+  const fromStartY = event.clientY - state.drag.startY;
+  if (Math.abs(fromStartX) + Math.abs(fromStartY) > 4) {
     state.drag.moved = true;
     hideTooltip();
   }
-  state.view.x = state.drag.originX + dx;
-  state.view.y = state.drag.originY + dy;
+  const stepX = event.clientX - state.drag.lastX;
+  const stepY = event.clientY - state.drag.lastY;
+  state.view.x += stepX;
+  state.view.y += stepY;
+  state.drag.lastX = event.clientX;
+  state.drag.lastY = event.clientY;
+  if (stepX || stepY) state.viewFitted = false;
   applyTransform();
 });
 
 /** @param {PointerEvent} event */
 function endDrag(event) {
   if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+  const endedDrag = state.drag;
   elements.tree.classList.remove('is-dragging');
   try {
     elements.tree.releasePointerCapture(event.pointerId);
   } catch {
     // Capture may already be released when the pointer is cancelled.
   }
-  requestAnimationFrame(() => { state.drag = null; });
+  requestAnimationFrame(() => {
+    if (state.drag === endedDrag) state.drag = null;
+  });
 }
 
 elements.tree.addEventListener('pointerup', endDrag);
@@ -2266,14 +2340,14 @@ elements.tree.addEventListener('click', (event) => {
 });
 
 elements.tree.addEventListener('keydown', (event) => {
-  if (!state.model) return;
-  if (event.target !== elements.tree) {
-    // Enter or Space on a focused node follows the same path as a click.
-    if (event.key !== 'Enter' && event.key !== ' ') return;
+  if (!state.model || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target !== elements.tree && (event.key === 'Enter' || event.key === ' ')) {
+    // Enter or Space on a focused node follows the same path as a click. Key
+    // repeat is consumed too, so holding the key cannot toggle repeatedly.
     const nodeId = nodeIdFromEvent(event);
     if (!nodeId) return;
     event.preventDefault();
-    activateNode(nodeId);
+    if (!event.repeat) activateNode(nodeId);
     return;
   }
   const { width, height } = svgSize();
@@ -2286,11 +2360,27 @@ elements.tree.addEventListener('keydown', (event) => {
   else if (event.key === 'ArrowDown') state.view.y -= 48;
   else return;
   event.preventDefault();
+  if (event.key.startsWith('Arrow')) state.viewFitted = false;
+  if (event.key !== '0') hideTooltip();
   applyTransform();
 });
 
 window.addEventListener('resize', () => {
-  if (state.model) fitTree();
+  if (!state.model) return;
+  const nextSize = svgSize();
+  if (state.viewFitted || !state.viewSize) {
+    fitTree();
+    return;
+  }
+  const worldX = (state.viewSize.width / 2 - state.view.x) / state.view.scale;
+  const worldY = (state.viewSize.height / 2 - state.view.y) / state.view.scale;
+  refreshFitScale(nextSize.width, nextSize.height);
+  state.view.x = nextSize.width / 2 - worldX * state.view.scale;
+  state.view.y = nextSize.height / 2 - worldY * state.view.scale;
+  state.viewSize = nextSize;
+  state.viewFitted = false;
+  hideTooltip();
+  applyTransform();
 });
 
 renderInventoryManager();

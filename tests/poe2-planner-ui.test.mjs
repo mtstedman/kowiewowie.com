@@ -35,12 +35,24 @@ ${source.replace(/\/\/ @ts-ignore\nimport[^;]+;\n/g, '')}
 
 const routeSuccess = (nodeIds = ['target']) => ({ ok: true, exact: true, nodeIds, pointCost: { passive: nodeIds.length, ascendancy: 0 } });
 
-async function planner(viewport = { width: 1280, height: 800 }) {
+async function planner(viewport = { width: 1280, height: 800 }, options = {}) {
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
     const pageErrors = [];
+    let fulfillFrame = null;
     page.on('pageerror', (error) => pageErrors.push(error.message));
-    await page.route('http://planner.test/**', (route) => route.fulfill({ body: '<!doctype html><title>Planner test</title>' }));
+    await page.route('http://planner.test/**', async (route) => {
+        if (options.delayFrame && new URL(route.request().url()).pathname === '/frame.webp') {
+            await new Promise((resolve) => {
+                fulfillFrame = () => route.fulfill({
+                    body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'),
+                    contentType: 'image/gif',
+                }).then(resolve);
+            });
+            return;
+        }
+        await route.fulfill({ body: '<!doctype html><title>Planner test</title>' });
+    });
     await page.goto('http://planner.test/');
     await page.setContent(`
         <style>
@@ -55,22 +67,51 @@ async function planner(viewport = { width: 1280, height: 800 }) {
         </style>
         <div class="page-shell poe2-shell">${main}</div>
     `);
-    await page.evaluate(() => {
+    await page.evaluate((options) => {
+        if (options.hash) window.history.replaceState(null, '', options.hash);
         const nodes = [
             { id: 'root', name: 'Warrior start', kind: 'classStart', domain: 'passive', x: 0, y: 0, stats: [] },
             { id: 'target', name: 'Brute Strength', kind: 'small', domain: 'passive', x: 220, y: 0, stats: ['10% increased Physical Damage', 'Gain 5 Rage on Hit'] },
             { id: 'second', name: 'Iron Path', kind: 'small', domain: 'passive', x: 440, y: 0, stats: ['20% increased Armour'] },
         ];
+        const edges = [['root', 'target'], ['target', 'second']];
+        const edgeArcs = [null, null];
+        if (options.disconnectedAvailability) {
+            nodes.push({ id: 'oracle', name: 'Oracle Allocation', kind: 'small', domain: 'passive', x: 0, y: 120, stats: [] });
+            edges.push(['root', 'oracle']);
+            edgeArcs.push(null);
+        }
+        if (options.ascendancy) {
+            nodes.push({ id: 'titan-start', name: 'Titan start', kind: 'ascendancyStart', domain: 'ascendancy', x: 0, y: 180, stats: [] });
+        }
+        if (options.drawing) {
+            nodes.push(
+                { id: 'arc-from', name: 'Arc start', kind: 'small', domain: 'passive', x: 2459.54, y: -5520.63, stats: [] },
+                { id: 'arc-to', name: 'Arc end', kind: 'small', domain: 'passive', x: 2317.51, y: -5438.63, stats: [] },
+                { id: 'hidden', name: 'Hidden Connection', kind: 'small', domain: 'passive', x: 660, y: 0, stats: [] },
+            );
+            edges.push(['arc-from', 'arc-to'], ['second', 'hidden']);
+            edgeArcs.push({ orbitX: 2388.49, orbitY: -5479.7 }, null);
+        }
         const data = { version: 'fixture', classes: [
             { id: 'warrior', name: 'Warrior', ascendancies: [{ id: 'titan', name: 'Titan' }] },
             { id: 'ranger', name: 'Ranger', ascendancies: [] },
         ] };
         const model = {
             nodes,
-            edges: [['root', 'target'], ['target', 'second']],
+            edges,
+            edgeArcs,
             rootIds: ['root'],
-            availableNodeIds(allocated) { const set = new Set(allocated); return new Set(set.has('target') ? ['second'] : ['target']); },
-            validateAllocation() { return { valid: true }; },
+            availableNodeIds(allocated) {
+                const set = new Set(allocated);
+                if (options.disconnectedAvailability && set.has('oracle') && !set.has('second')) return new Set(['second']);
+                return new Set(set.has('target') ? ['second'] : ['target', ...(options.disconnectedAvailability ? ['oracle'] : [])]);
+            },
+            validateAllocation(allocated) {
+                return options.invalidAllocation && Array.from(allocated).includes(options.invalidAllocation)
+                    ? { valid: false, reason: 'Fixture allocation is invalid.' }
+                    : { valid: true };
+            },
             pointCost(allocated) { return { passive: allocated.length, ascendancy: 0 }; },
         };
         window.__routeResults = [];
@@ -78,7 +119,9 @@ async function planner(viewport = { width: 1280, height: 800 }) {
         window.__poe2Modules = {
             treeData: {
                 async loadTree() { return data; },
-                buildAllocationModel() { return model; },
+                buildAllocationModel(currentData, classId, ascendancyId) {
+                    return { ...model, rootIds: ascendancyId && options.ascendancy ? ['root', 'titan-start'] : ['root'] };
+                },
                 summarizeRouteBonuses() { return { totals: [], unsummed: [], keystones: [], notables: [] }; },
             },
             optimizer: {
@@ -89,11 +132,16 @@ async function planner(viewport = { width: 1280, height: 800 }) {
                     return next;
                 },
                 findConnection(currentModel, allocated, nodeId) {
-                    return { ok: true, nodeIds: nodeId === 'second' && !allocated.includes('target') ? ['target', 'second'] : [nodeId] };
+                    const nodeIds = nodeId === 'second' && !allocated.includes('target') ? ['target', 'second']
+                        : nodeId === 'hidden' ? ['target', 'second', 'hidden'] : [nodeId];
+                    return { ok: true, nodeIds };
                 },
             },
             buildsApi: {
-                async listBuilds() { return { builds: structuredClone(window.__savedBuilds), owner: 'guest', adoptedFromGuest: 0, guestBuildsRemaining: 0 }; },
+                async listBuilds() {
+                    if (options.delayBuilds) await new Promise((resolve) => { window.__finishBuildList = resolve; });
+                    return { builds: structuredClone(window.__savedBuilds), owner: 'guest', adoptedFromGuest: 0, guestBuildsRemaining: 0 };
+                },
                 async createBuild(input) {
                     const build = { ...structuredClone(input), id: 'build-' + (window.__savedBuilds.length + 1), owner: 'guest', updated_at: new Date().toISOString() };
                     window.__savedBuilds.unshift(build);
@@ -109,24 +157,43 @@ async function planner(viewport = { width: 1280, height: 800 }) {
             treeArt: { TREE_ART: {
                 scale: 1,
                 images: {
+                    skills: { url: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', w: 1, h: 1 },
+                    skillsDisabled: { url: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', w: 1, h: 1 },
                     background: { url: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' },
                     groupBackground: { url: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', w: 1, h: 1 },
-                    frame: { url: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', w: 1, h: 1 },
+                    frame: { url: options.delayFrame ? '/frame.webp' : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', w: 1, h: 1 },
                     classes: {},
                 },
-                classes: {}, startRing: [0, 0, 1, 1], nodeIcons: {}, icons: [],
-                frames: { PSSkillFrame: [0, 0, 1, 1], PSSkillFrameHighlighted: [0, 0, 1, 1], PSSkillFrameActive: [0, 0, 1, 1] },
+                classes: {}, startRing: [0, 0, 1, 1],
+                nodeIcons: options.delayFrame ? { target: 0 } : {}, icons: [[0, 0, 1, 1]],
+                hiddenConnections: options.drawing ? ['hidden'] : [],
+                frames: {
+                    PSSkillFrame: [0, 0, 1, 1], PSSkillFrameHighlighted: [0, 0, 1, 1], PSSkillFrameActive: [0, 0, 1, 1],
+                    AscendancyStartNode: [0, 0, 1, 1],
+                },
             } },
         };
-    });
+    }, options);
     await page.addScriptTag({ content: script });
     try {
         await page.waitForFunction(() => !document.getElementById('poe2-build-controls').disabled, null, { timeout: 5000 });
     } catch (error) {
+        const fixtureState = await page.evaluate(() => ({
+            disabled: document.getElementById('poe2-build-controls')?.disabled,
+            status: document.getElementById('poe2-status')?.textContent,
+            treeBusy: document.querySelector('.poe2-tree-panel')?.getAttribute('aria-busy'),
+        }));
         await browser.close();
-        throw new Error(`Planner fixture did not initialize: ${pageErrors.join(' | ') || error.message}`);
+        throw new Error(`Planner fixture did not initialize: ${pageErrors.join(' | ') || error.message}; ${JSON.stringify(fixtureState)}`);
     }
-    return { browser, page };
+    return {
+        browser,
+        page,
+        releaseFrame: async () => {
+            while (!fulfillFrame) await new Promise((resolve) => setTimeout(resolve, 10));
+            await fulfillFrame();
+        },
+    };
 }
 
 async function selectBySearch(page, name) {
@@ -138,6 +205,213 @@ async function selectBySearch(page, name) {
 async function queue(page, ...results) {
     await page.evaluate((items) => window.__routeResults.push(...items), results);
 }
+
+async function viewTransform(page) {
+    return page.locator('#poe2-viewport').evaluate((viewport) => {
+        const match = viewport.getAttribute('transform').match(/^translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)$/);
+        return { x: Number(match[1]), y: Number(match[2]), scale: Number(match[3]) };
+    });
+}
+
+test('tree viewport preserves intentional views and handles wheel and drag input without jumps', async (t) => {
+    const { browser, page } = await planner();
+    t.after(() => browser.close());
+    const tree = page.locator('#poe2-tree');
+    let box = await tree.boundingBox();
+
+    const fitted = await viewTransform(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction((scale) => {
+        const transform = document.getElementById('poe2-viewport').getAttribute('transform');
+        return !transform.endsWith(`scale(${scale})`);
+    }, fitted.scale);
+    assert.notEqual((await viewTransform(page)).scale, fitted.scale, 'an untouched fitted view should refit after resize');
+
+    box = await tree.boundingBox();
+    const wheelPoint = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const beforeWheel = await viewTransform(page);
+    await tree.dispatchEvent('wheel', { deltaX: 80, deltaY: 0, clientX: wheelPoint.x, clientY: wheelPoint.y });
+    assert.deepEqual(await viewTransform(page), beforeWheel, 'a horizontal wheel gesture must not zoom');
+    await tree.dispatchEvent('wheel', { deltaY: 100, clientX: wheelPoint.x, clientY: wheelPoint.y });
+    const zoomedOut = await viewTransform(page);
+    assert.ok(zoomedOut.scale < beforeWheel.scale);
+    await tree.dispatchEvent('wheel', { deltaY: -100, clientX: wheelPoint.x, clientY: wheelPoint.y });
+    assert.ok((await viewTransform(page)).scale > zoomedOut.scale);
+
+    await tree.dispatchEvent('wheel', { deltaY: 100, clientX: wheelPoint.x, clientY: wheelPoint.y });
+    const custom = await viewTransform(page);
+    const oldBox = await tree.boundingBox();
+    const worldCenter = {
+        x: (oldBox.width / 2 - custom.x) / custom.scale,
+        y: (oldBox.height / 2 - custom.y) / custom.scale,
+    };
+    await page.setViewportSize({ width: 430, height: 844 });
+    await page.waitForTimeout(50);
+    const resized = await viewTransform(page);
+    const newBox = await tree.boundingBox();
+    assert.equal(resized.scale, custom.scale);
+    assert.ok(Math.abs((newBox.width / 2 - resized.x) / resized.scale - worldCenter.x) < 0.01);
+    assert.ok(Math.abs((newBox.height / 2 - resized.y) / resized.scale - worldCenter.y) < 0.01);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await tree.scrollIntoViewIfNeeded();
+    box = await tree.boundingBox();
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 30, start.y + 12);
+    await tree.dispatchEvent('wheel', { deltaY: 100, clientX: start.x + 30, clientY: start.y + 12 });
+    const duringDrag = await viewTransform(page);
+    await page.mouse.move(start.x + 40, start.y + 12);
+    const afterMove = await viewTransform(page);
+    assert.ok(Math.abs(afterMove.x - duringDrag.x - 10) < 0.01, 'post-zoom drag movement should be incremental');
+    assert.ok(Math.abs(afterMove.y - duringDrag.y) < 0.01);
+
+    await page.evaluate(() => {
+        window.__pendingFrames = [];
+        window.__nativeRequestAnimationFrame = window.requestAnimationFrame;
+        window.requestAnimationFrame = (callback) => { window.__pendingFrames.push(callback); return window.__pendingFrames.length; };
+    });
+    await page.mouse.up();
+    await page.mouse.move(start.x - 20, start.y - 20);
+    await page.mouse.down();
+    await page.evaluate(() => window.__pendingFrames.shift()?.(performance.now()));
+    const secondDragStart = await viewTransform(page);
+    await page.mouse.move(start.x - 10, start.y - 20);
+    const secondDragMove = await viewTransform(page);
+    assert.ok(Math.abs(secondDragMove.x - secondDragStart.x - 10) < 0.01, 'old cleanup must not cancel a newer drag');
+    await page.mouse.up();
+    await page.evaluate(() => { window.requestAnimationFrame = window.__nativeRequestAnimationFrame; });
+});
+
+test('node-focused keys work once, modified keys remain native, and ascendancy centering preserves focus', async (t) => {
+    const { browser, page } = await planner({ width: 1280, height: 800 }, { ascendancy: true });
+    t.after(() => browser.close());
+
+    const ascendancy = page.locator('#poe2-ascendancy');
+    await ascendancy.focus();
+    await ascendancy.evaluate((select) => {
+        select.value = 'titan';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.waitForTimeout(50);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'poe2-ascendancy');
+
+    await selectBySearch(page, 'Brute Strength');
+    const found = page.locator('.poe2-node[data-node-id="target"]');
+    assert.equal(await found.evaluate((node) => document.activeElement === node), true, 'Find should still focus its node');
+    await page.locator('#poe2-toggle-node').click();
+    await selectBySearch(page, 'Iron Path');
+    const target = page.locator('.poe2-node[data-node-id="second"]');
+    assert.equal(await target.evaluate((node) => document.activeElement === node), true);
+
+    const beforeZoom = await viewTransform(page);
+    await page.keyboard.press('-');
+    const zoomedOut = await viewTransform(page);
+    assert.ok(zoomedOut.scale < beforeZoom.scale);
+    await page.keyboard.press('+');
+    assert.ok((await viewTransform(page)).scale > zoomedOut.scale);
+    const beforePan = await viewTransform(page);
+    await page.keyboard.press('ArrowRight');
+    assert.equal((await viewTransform(page)).x, beforePan.x - 48);
+
+    const beforeModified = await viewTransform(page);
+    const modified = await target.evaluate((node) => ['ctrlKey', 'metaKey', 'altKey'].map((modifier) => {
+        const event = new KeyboardEvent('keydown', { key: '+', [modifier]: true, bubbles: true, cancelable: true });
+        return { dispatched: node.dispatchEvent(event), prevented: event.defaultPrevented };
+    }));
+    assert.deepEqual(modified, [
+        { dispatched: true, prevented: false },
+        { dispatched: true, prevented: false },
+        { dispatched: true, prevented: false },
+    ]);
+    assert.deepEqual(await viewTransform(page), beforeModified);
+
+    await target.evaluate((node) => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    assert.equal(await target.getAttribute('aria-pressed'), 'true');
+    const repeated = await target.evaluate((node) => {
+        const event = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+        return { dispatched: node.dispatchEvent(event), prevented: event.defaultPrevented };
+    });
+    assert.deepEqual(repeated, { dispatched: false, prevented: true });
+    assert.equal(await target.getAttribute('aria-pressed'), 'true', 'Enter repeat should not toggle the node again');
+    await target.evaluate((node) => node.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })));
+    assert.equal(await target.getAttribute('aria-pressed'), 'false');
+    const repeatedSpace = await target.evaluate((node) => {
+        const event = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true });
+        return { dispatched: node.dispatchEvent(event), prevented: event.defaultPrevented };
+    });
+    assert.deepEqual(repeatedSpace, { dispatched: false, prevented: true });
+    assert.equal(await target.getAttribute('aria-pressed'), 'false', 'Space repeat should not toggle the node again');
+
+    await target.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        node.dispatchEvent(new PointerEvent('pointermove', {
+            bubbles: true,
+            clientX: box.x + box.width / 2,
+            clientY: box.y + box.height / 2,
+            pointerType: 'mouse',
+        }));
+    });
+    assert.equal(await page.locator('#poe2-tooltip').evaluate((tooltip) => tooltip.hidden), false);
+    await page.keyboard.press('0');
+    assert.equal(await page.locator('#poe2-tooltip').evaluate((tooltip) => tooltip.hidden), true);
+});
+
+test('rounded half-circle edges stay curved while hidden connections stay in the allocation graph', async (t) => {
+    const { browser, page } = await planner({ width: 1280, height: 800 }, { drawing: true });
+    t.after(() => browser.close());
+
+    const graph = await page.evaluate(() => ({
+        paths: [...document.querySelectorAll('#poe2-edges path')].map((edge) => edge.getAttribute('d')),
+        lines: [...document.querySelectorAll('#poe2-edges line')].map((edge) => ({
+            x1: edge.getAttribute('x1'), y1: edge.getAttribute('y1'),
+            x2: edge.getAttribute('x2'), y2: edge.getAttribute('y2'),
+        })),
+        nodes: [...document.querySelectorAll('#poe2-nodes .poe2-node')].map((node) => node.dataset.nodeId),
+    }));
+    assert.ok(graph.paths.some((path) => path.startsWith('M 2459.54 -5520.63 A ')
+        && path.endsWith(' 2317.51 -5438.63')), 'rounded diameter should render as an arc');
+    assert.ok(graph.lines.some((edge) => edge.x1 === '0' && edge.y1 === '0' && edge.x2 === '220' && edge.y2 === '0'),
+        'edges without centre geometry should remain straight');
+    assert.equal(graph.lines.some((edge) => edge.x2 === '660' && edge.y2 === '0'), false,
+        'edge ending at a hidden-connection node should not be drawn');
+    assert.ok(graph.nodes.includes('hidden'), 'the hidden-connection node should still be drawn');
+
+    await selectBySearch(page, 'Brute Strength');
+    await page.locator('#poe2-toggle-node').click();
+    await selectBySearch(page, 'Hidden Connection');
+    await page.locator('.poe2-node[data-node-id="hidden"]').evaluate((node) => {
+        node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    assert.equal(await page.locator('.poe2-node[data-node-id="hidden"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.poe2-node[data-node-id="target"]').getAttribute('aria-pressed'), 'true');
+});
+
+test('node dots remain at dot size until frame art is available', async (t) => {
+    const { browser, page, releaseFrame } = await planner({ width: 1280, height: 800 }, { delayFrame: true });
+    t.after(() => browser.close());
+
+    await page.waitForFunction(() => document.getElementById('poe2-tree').classList.contains('is-art'));
+    const target = page.locator('.poe2-node[data-node-id="target"]');
+    const icon = target.locator('.poe2-node-icon');
+    await page.waitForFunction(() => document.querySelector('.poe2-node[data-node-id="target"] .poe2-node-icon')?.hasAttribute('href'));
+    assert.equal(await target.getAttribute('class').then((value) => value.includes('has-art')), false);
+    assert.equal(await target.locator('.poe2-node-body').getAttribute('r'), '21');
+    assert.notEqual(await target.locator('.poe2-node-body').evaluate((node) => getComputedStyle(node).fill), 'rgba(0, 0, 0, 0)');
+    assert.equal(await icon.evaluate((node) => getComputedStyle(node).display), 'none');
+
+    await releaseFrame();
+    await page.waitForFunction(() => document.querySelector('.poe2-node[data-node-id="target"]')?.classList.contains('has-art'));
+    assert.notEqual(await target.locator('.poe2-node-body').getAttribute('r'), '21');
+    assert.equal(await target.locator('.poe2-node-body').evaluate((node) => getComputedStyle(node).fill), 'rgba(0, 0, 0, 0)');
+    assert.equal(await icon.evaluate((node) => getComputedStyle(node).display), 'inline');
+
+    await selectBySearch(page, 'Brute Strength');
+    await page.locator('#poe2-toggle-must-have').click();
+    assert.equal(await target.locator('.poe2-node-body').evaluate((node) => getComputedStyle(node).stroke), 'rgb(255, 255, 255)');
+});
+
 
 test('workflow copy, interaction guidance, and reset consequences are explicit', async (t) => {
     const { browser, page } = await planner();
@@ -185,6 +459,26 @@ test('mobile selected-node actions stay reachable beside the tree without horizo
     assert.equal(await page.locator('#poe2-compact-toggle-must-have').getAttribute('aria-pressed'), 'true');
 });
 
+test('available node clicks allocate only that node while distant clicks still connect a path', async (t) => {
+    const { browser, page } = await planner({ width: 1280, height: 800 }, { drawing: true, disconnectedAvailability: true });
+    t.after(() => browser.close());
+
+    await selectBySearch(page, 'Oracle Allocation');
+    await page.locator('#poe2-toggle-node').click();
+    await page.locator('.poe2-node[data-node-id="second"]').evaluate((node) => {
+        node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    assert.equal(await page.locator('.poe2-node[data-node-id="second"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.poe2-node[data-node-id="target"]').getAttribute('aria-pressed'), 'false');
+
+    await page.locator('.poe2-node[data-node-id="hidden"]').evaluate((node) => {
+        node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    for (const id of ['target', 'second', 'hidden']) {
+        assert.equal(await page.locator(`.poe2-node[data-node-id="${id}"]`).getAttribute('aria-pressed'), 'true');
+    }
+});
+
 test('route action paints busy feedback, reports outcomes, and updates stale output', async (t) => {
     const { browser, page } = await planner();
     t.after(() => browser.close());
@@ -192,10 +486,15 @@ test('route action paints busy feedback, reports outcomes, and updates stale out
     await selectBySearch(page, 'Brute Strength');
     await page.locator('#poe2-toggle-must-have').click();
     await queue(page, routeSuccess());
-    await page.locator('#poe2-find-route').click({ noWaitAfter: true });
-    assert.equal(await page.locator('.poe2-must-haves').getAttribute('aria-busy'), 'true');
-    assert.equal(await page.locator('#poe2-find-route').textContent(), 'Computing…');
-    assert.equal(await page.locator('#poe2-find-route').isDisabled(), true);
+    const busy = await page.locator('#poe2-find-route').evaluate((button) => {
+        button.click();
+        return {
+            ariaBusy: document.querySelector('.poe2-must-haves').getAttribute('aria-busy'),
+            label: button.textContent,
+            disabled: button.disabled,
+        };
+    });
+    assert.deepEqual(busy, { ariaBusy: 'true', label: 'Computing…', disabled: true });
     await page.waitForFunction(() => document.getElementById('poe2-route-status').textContent.startsWith('Shortest route found'));
     assert.equal(await page.locator('.poe2-must-haves').getAttribute('aria-busy'), 'false');
     assert.equal(await page.locator('#poe2-find-route').isEnabled(), true);
@@ -206,11 +505,20 @@ test('route action paints busy feedback, reports outcomes, and updates stale out
     assert.match(await page.locator('#poe2-route-status').textContent(), /out of date/);
     assert.match(await page.locator('#poe2-route-summary').textContent(), /out of date/);
 
+    await page.locator('#poe2-clear-route').click();
+    assert.equal(await page.locator('#poe2-find-route').textContent(), 'Find route');
+
     await queue(page, routeSuccess(['target', 'second']));
     await page.locator('#poe2-find-route').click();
     await page.waitForFunction(() => document.getElementById('poe2-route-status').textContent.includes('2 nodes allocated'));
     assert.equal(await page.locator('#poe2-find-route').textContent(), 'Find route');
     assert.equal(await page.locator('#poe2-route-summary').getAttribute('class'), 'poe2-route-summary');
+
+    await selectBySearch(page, 'Iron Path');
+    await page.locator('#poe2-toggle-node').click();
+    assert.equal(await page.locator('#poe2-find-route').textContent(), 'Update route');
+    await page.locator('#poe2-reset').click();
+    assert.equal(await page.locator('#poe2-find-route').textContent(), 'Find route');
 
     await page.locator('#poe2-toggle-must-have').click();
     await queue(page, { ok: false, reason: 'Fixture route is impossible.' });
@@ -314,6 +622,74 @@ test('equipment edits, allocated passives, save/load, and share/import stay join
     await page.locator('#poe2-import-build').click();
     await page.waitForFunction(() => document.querySelector('.poe2-inventory-form[data-slot="body_armour"]'));
     assert.equal(await page.locator('.poe2-inventory-form[data-slot="body_armour"] [name="armour"]').inputValue(), '100');
+});
+
+test('a malformed build hash leaves the initialized tree usable', async (t) => {
+    const { browser, page } = await planner({ width: 1280, height: 800 }, { hash: '#build=%' });
+    t.after(() => browser.close());
+
+    assert.equal(await page.locator('#poe2-build-controls').isEnabled(), true);
+    assert.equal(await page.locator('.poe2-node').count(), 3);
+    assert.equal(await page.evaluate(() => window.location.hash), '#build=%');
+});
+
+test('an invalid shared build preserves the complete loaded build', async (t) => {
+    const { browser, page } = await planner({ width: 1280, height: 800 }, { invalidAllocation: 'invalid' });
+    t.after(() => browser.close());
+
+    await selectBySearch(page, 'Brute Strength');
+    await page.locator('#poe2-toggle-node').click();
+    await page.locator('#poe2-toggle-considered').click();
+    await selectBySearch(page, 'Iron Path');
+    await page.locator('#poe2-toggle-must-have').click();
+    await page.locator('summary').filter({ hasText: 'Saved builds' }).click();
+    await page.locator('#poe2-character-name').fill('Kept hero');
+    await page.locator('#poe2-build-name').fill('Kept build');
+    await page.locator('#poe2-saved-build-form').evaluate((form) => form.requestSubmit());
+    await page.waitForFunction(() => window.__savedBuilds.length === 1);
+    assert.equal(await page.locator('#poe2-save-build-as-new').isVisible(), true);
+
+    const invalid = await page.evaluate(() => window.__poe2BuildCode.encodeBuildCode({
+        class_id: 'ranger', ascendancy_id: null, tree_version: 'older-export',
+        allocated_node_ids: ['invalid'], must_have_node_ids: [], considered_node_ids: [],
+        character_name: 'Wrong hero', build_name: 'Wrong build', inventory: [],
+    }));
+    await page.locator('summary').filter({ hasText: 'Share build' }).click();
+    await page.locator('#poe2-import-code').fill(invalid);
+    await page.locator('#poe2-import-build').click();
+    await page.waitForFunction(() => document.getElementById('poe2-share-status').classList.contains('is-error'));
+
+    assert.match(await page.locator('#poe2-share-status').textContent(), /Fixture allocation is invalid/);
+    assert.match(await page.locator('#poe2-share-status').textContent(), /Shared export older-export differs from loaded export fixture/);
+    assert.equal(await page.locator('#poe2-class').inputValue(), 'warrior');
+    assert.equal(await page.locator('#poe2-ascendancy').inputValue(), '');
+    assert.equal(await page.locator('.poe2-node[data-node-id="target"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#poe2-must-have-count').textContent(), '1');
+    assert.match(await page.locator('#poe2-must-have-list').textContent(), /Iron Path/);
+    assert.equal(await page.locator('#poe2-considered-count').textContent(), '1');
+    assert.match(await page.locator('#poe2-considered-list').textContent(), /Brute Strength/);
+    assert.equal(await page.locator('#poe2-character-name').inputValue(), 'Kept hero');
+    assert.equal(await page.locator('#poe2-build-name').inputValue(), 'Kept build');
+    assert.equal(await page.locator('#poe2-save-build-as-new').isVisible(), true);
+});
+
+test('a location import received while saved builds are busy reports and keeps its hash', async (t) => {
+    const { browser, page } = await planner({ width: 1280, height: 800 }, { delayBuilds: true });
+    t.after(() => browser.close());
+    await page.waitForFunction(() => document.getElementById('poe2-saved-build-form').getAttribute('aria-busy') === 'true');
+
+    const code = await page.evaluate(() => window.__poe2BuildCode.encodeBuildCode({
+        class_id: 'warrior', ascendancy_id: null, tree_version: 'fixture',
+        allocated_node_ids: ['target'], must_have_node_ids: [], considered_node_ids: [],
+        character_name: '', build_name: '', inventory: [],
+    }));
+    await page.evaluate((value) => { window.location.hash = `build=${value}`; }, code);
+    await page.waitForFunction(() => document.getElementById('poe2-share-status').classList.contains('is-error'));
+    assert.match(await page.locator('#poe2-share-status').textContent(), /planner is busy with saved builds/i);
+    assert.equal(await page.evaluate(() => window.location.hash), `#build=${code}`);
+
+    await page.evaluate(() => window.__finishBuildList());
+    await page.waitForFunction(() => document.getElementById('poe2-saved-build-form').getAttribute('aria-busy') === 'false');
 });
 
 test('legacy and malformed imports handle equipment safely on mobile', async (t) => {

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildAllocationModel, normalizeTree, summarizeRouteBonuses } from '../htdocs/assets/js/path-of-exile-2/tree-data.js';
-import { findMinimalRoute } from '../htdocs/assets/js/path-of-exile-2/optimizer.js';
+import { findConnection, findMinimalRoute } from '../htdocs/assets/js/path-of-exile-2/optimizer.js';
 import { calculateInventoryStats, InventoryError, normalizeInventory } from '../htdocs/assets/js/path-of-exile-2/inventory.js';
 import { performance } from 'node:perf_hooks';
 
@@ -437,6 +437,24 @@ test('optimizer never uses the Oracle disconnected-allocation shortcut to omit a
   const model = syntheticModel(raw, 'Test1');
   assert.equal(model.validateAllocation(['1', '2', '11', '12', '14']).valid, true);
   assertRouteFailure(model, ['14']);
+});
+
+test('findConnection starts from the connected tree and does not charge for a disconnected owned node', () => {
+  const raw = syntheticExport();
+  raw.nodes[12].stats = ['Non-Keystone Passive Skills in Medium Radius of allocated Keystone Passive Skills can be allocated without being connected to your tree'];
+  raw.nodes[2].isKeystone = true;
+  raw.nodes[14].keystonesInRadius = [2];
+  raw.edges = raw.edges.filter(({ from, to }) => !((from === 4 && to === 9) || (from === 9 && to === 4)));
+  raw.edges.push({ from: 4, to: 14 }, { from: 14, to: 9 });
+  const model = syntheticModel(raw, 'Test1');
+  const allocated = ['1', '2', '11', '12', '14'];
+  assert.equal(model.validateAllocation(allocated).valid, true);
+
+  const result = findConnection(model, allocated, '9');
+  assert.equal(result.ok, true, result.reason);
+  assert.deepEqual(result.nodeIds, ['4', '9']);
+  assert.deepEqual(result.pointCost, { passive: 2, ascendancy: 0 });
+  assert.equal(model.validateAllocation([...allocated, ...result.nodeIds]).valid, true);
 });
 
 test('routing metadata is a frozen snapshot and oversized forced sets take a disclosed fallback route', () => {

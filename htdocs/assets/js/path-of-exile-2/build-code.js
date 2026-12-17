@@ -134,7 +134,14 @@ export async function encodeBuildCode(build) {
 export function extractBuildCode(text) {
   const trimmed = String(text || '').trim();
   const fromLink = /[#?&]build=([^&#\s]+)/.exec(trimmed);
-  const code = fromLink ? decodeURIComponent(fromLink[1]) : trimmed;
+  let code = trimmed;
+  if (fromLink) {
+    try {
+      code = decodeURIComponent(fromLink[1]);
+    } catch {
+      return null;
+    }
+  }
   return code.startsWith(PREFIX) ? code : null;
 }
 
