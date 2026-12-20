@@ -1,9 +1,9 @@
-<!-- schema-version: 30 -->
+<!-- schema-version: 31 -->
 
 # PostgreSQL schema
 
 The wowiekowie.com database schema is pinned by [`VERSION`](VERSION). The
-current release pin is **version 30**. `migration-chain.json` is the ordered,
+current release pin is **version 31**. `migration-chain.json` is the ordered,
 machine-readable history, and every executable SQL update lives in `updates/`.
 
 The version pin describes the schema required by the same application release.
@@ -47,13 +47,14 @@ per-file execution ledger.
 | 28 | `028_romjs_netplay.sql` | Bounded shared-control netplay with renewable host authorization, separate invite expiry and replaceable ICE rounds |
 | 29 | `029_romjs_netplay_roles.sql` | Add package-bound protocol-3 watch/play rooms; preserve all version-28 objects/history |
 | 30 | `030_chess_play_clock.sql` | Per-color elapsed play clocks for chess games, without a time control or flag-fall |
+| 31 | `031_checkers_games.sql` | Online checkers games, seated players, play and spectate links, move history, clocks, and takebacks |
 
 The two historical filenames beginning with `002` are intentionally preserved:
 their full basenames are already stored in production's migration ledger. The
 ledger keys on full basenames, so the two `013` and two `024` files are also
 distinct updates.
 
-## Current version 30 inventory
+## Current version 31 inventory
 
 - Authentication: `users`, `oauth_accounts`, `oauth_authorization_requests`,
   and `refresh_tokens`
@@ -67,6 +68,8 @@ distinct updates.
   and `chess_games.pending_takeback_requested_at` persist pending takeback offers,
   while `white_clock_ms`, `black_clock_ms`, and `clock_turn_started_at` track
   elapsed play time
+- Checkers: `checkers_games`, `checkers_game_players`, `checkers_game_links`, and
+  `checkers_game_moves`
 - Trivia: `trivia_rooms`, `trivia_players`, `trivia_room_links`,
   `trivia_link_claims`, `trivia_question_catalog`, `trivia_prompts`,
   `trivia_rounds` (including key lock, memory match, poison chalices, sword

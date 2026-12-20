@@ -12,6 +12,7 @@ use Wowie\Api\Auth\OAuthService;
 use Wowie\Api\Chess\ChessEngine;
 use Wowie\Api\Chess\ChessIdentityService;
 use Wowie\Api\Chess\ChessRepository;
+use Wowie\Api\Checkers\CheckersRepository;
 use Wowie\Api\Collectibles\CollectibleCollectionRepository;
 use Wowie\Api\Collectibles\CollectiblesRepository;
 use Wowie\Api\Content\ContentRepository;
@@ -37,6 +38,7 @@ final class Application
     private readonly CollectibleCollectionRepository $collection;
     private readonly ScryfallClient $scryfall;
     private readonly ChessRepository $chess;
+    private readonly CheckersRepository $checkers;
     private readonly ChessIdentityService $chessGuests;
     private readonly TriviaIdentityService $triviaGuests;
     private readonly TriviaRepository $trivia;
@@ -65,6 +67,7 @@ final class Application
         $this->collection = new CollectibleCollectionRepository($pdo);
         $this->scryfall = new ScryfallClient();
         $this->chess = new ChessRepository($pdo, new ChessEngine());
+        $this->checkers = new CheckersRepository($pdo);
         $this->chessGuests = new ChessIdentityService($pdo);
         $this->triviaGuests = new TriviaIdentityService($pdo);
         $this->trivia = new TriviaRepository($pdo);
@@ -271,6 +274,11 @@ final class Application
         $chessResponse = $this->dispatchChess($request);
         if ($chessResponse !== null) {
             return $chessResponse;
+        }
+
+        $checkersResponse = $this->dispatchCheckers($request);
+        if ($checkersResponse !== null) {
+            return $checkersResponse;
         }
 
         $triviaResponse = $this->dispatchTrivia($request);
@@ -685,6 +693,193 @@ final class Application
                 $game = $this->stratego->resign($publicId, $identity);
             }
             return $this->withChessIdentity(Response::json(['data' => $game]), $identity);
+        }
+
+        return null;
+    }
+
+    private function dispatchCheckers(Request $request): ?Response
+    {
+        if ($request->path === '/v1/checkers/games') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                $limit = isset($request->query['limit']) ? (int) $request->query['limit'] : 100;
+                $offset = isset($request->query['offset']) ? (int) $request->query['offset'] : 0;
+                $games = $this->checkers->listGamesForIdentity($identity, $limit, $offset);
+                return $this->withChessIdentity(Response::json([
+                    'data' => $games,
+                    'meta' => [
+                        'limit' => max(1, min(100, $limit)),
+                        'offset' => max(0, $offset),
+                        'count' => count($games),
+                    ],
+                ]), $identity);
+            }
+            if ($request->method === 'POST') {
+                $body = $request->json();
+                if (isset($body['creator_color'])
+                    && (!is_string($body['creator_color'])
+                        || !in_array(strtolower(trim($body['creator_color'])), ['black', 'red', 'random'], true))) {
+                    throw new ApiException(422, 'validation_failed', 'creator_color must be black, red or random.');
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->checkers->createGame($body, $identity),
+                ], 201), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for checkers games.');
+        }
+
+        if ($request->path === '/v1/checkers/profile') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            if ($request->method === 'PATCH') {
+                $body = $request->json();
+                $displayName = $body['display_name'] ?? null;
+                if (!is_string($displayName)) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $displayName = trim($displayName);
+                if ($displayName === '' || mb_strlen($displayName) > 40) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+
+                $identity['guest_profile'] = $this->chessGuests->updateDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    $displayName,
+                );
+                $this->checkers->updateGuestProfileSeatDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    (string) $identity['guest_profile']['display_name'],
+                );
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for the checkers profile.');
+        }
+
+        if ($request->path === '/v1/checkers/links/claim') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for checkers invitation claims.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->checkers->claimLink($token, $identity),
+            ]), $identity);
+        }
+
+        if ($request->path === '/v1/checkers/rejoin') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for checkers rejoins.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            $gameId = $body['game_id'] ?? null;
+            if ($gameId !== null
+                && (!is_string($gameId)
+                    || preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $gameId) !== 1)) {
+                throw new ApiException(422, 'validation_failed', 'game_id must be a checkers game id.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->checkers->rejoinSeat($token, $identity, $gameId),
+            ]), $identity);
+        }
+
+        if (preg_match('#^/v1/checkers/games/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:/(moves|resign|takeback|links))?$#i', $request->path, $matches)) {
+            $identity = $this->resolveChessIdentity($request);
+            $publicId = $matches[1];
+            $action = $matches[2] ?? '';
+
+            if ($action === '') {
+                if ($request->method !== 'GET') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for this checkers game.');
+                }
+                $sinceVersion = null;
+                if (isset($request->query['since_version'])) {
+                    $sinceVersion = filter_var($request->query['since_version'], FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 0],
+                    ]);
+                    if ($sinceVersion === false) {
+                        throw new ApiException(422, 'validation_failed', 'since_version must be a nonnegative integer.');
+                    }
+                }
+                $game = $this->checkers->findGame($publicId, $identity, $sinceVersion);
+                return $this->withChessIdentity(Response::json(['data' => $game]), $identity);
+            }
+
+            if ($action === 'moves') {
+                if ($request->method !== 'POST') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for checkers moves.');
+                }
+                $body = $request->json();
+                $path = $body['path'] ?? null;
+                if (!is_array($path) || !array_is_list($path)) {
+                    throw new ApiException(422, 'validation_failed', 'path must be a list of board square strings.');
+                }
+                foreach ($path as $square) {
+                    if (!is_string($square)) {
+                        throw new ApiException(422, 'validation_failed', 'path must be a list of board square strings.');
+                    }
+                }
+                $expectedVersion = $body['expected_version'] ?? null;
+                if ($expectedVersion !== null && (!is_int($expectedVersion) || $expectedVersion < 0)) {
+                    throw new ApiException(422, 'validation_failed', 'expected_version must be a nonnegative integer.');
+                }
+                $game = $this->checkers->submitMove($publicId, [
+                    'path' => $path,
+                    'expected_version' => $expectedVersion,
+                ], $identity);
+                return $this->withChessIdentity(Response::json(['data' => $game]), $identity);
+            }
+
+            if ($action === 'resign') {
+                if ($request->method !== 'POST') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for checkers resignations.');
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->checkers->resign($publicId, $identity),
+                ]), $identity);
+            }
+
+            if ($action === 'takeback') {
+                if ($request->method === 'POST') {
+                    $game = $this->checkers->requestTakeback($publicId, $identity);
+                } elseif ($request->method === 'DELETE') {
+                    $game = $this->checkers->cancelTakeback($publicId, $identity);
+                } else {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for checkers takebacks.');
+                }
+                return $this->withChessIdentity(Response::json(['data' => $game]), $identity);
+            }
+
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for checkers invitation links.');
+            }
+            $body = $request->json();
+            $type = $body['type'] ?? null;
+            if (!is_string($type) || !in_array(strtolower(trim($type)), ['play', 'spectate'], true)) {
+                throw new ApiException(422, 'validation_failed', 'type must be play or spectate.');
+            }
+            $expiresIn = $body['expires_in_seconds'] ?? null;
+            if ($expiresIn !== null && (!is_int($expiresIn) || $expiresIn < 1 || $expiresIn > 2_592_000)) {
+                throw new ApiException(422, 'validation_failed', 'expires_in_seconds must be between 1 and 2592000.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->checkers->createLink($publicId, $body, $identity),
+            ], 201), $identity);
         }
 
         return null;

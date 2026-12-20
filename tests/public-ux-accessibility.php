@@ -13,6 +13,8 @@ $publicPages = [
     'htdocs/decks/guide.php' => ['requestUri' => '/decks/guide.php', 'currentSection' => 'games'],
     'htdocs/chess/index.php' => ['requestUri' => '/chess/', 'currentSection' => 'games'],
     'htdocs/chess/game.php' => ['requestUri' => '/chess/game.php', 'currentSection' => 'games'],
+    'htdocs/checkers/index.php' => ['requestUri' => '/checkers/', 'currentSection' => 'games'],
+    'htdocs/checkers/game.php' => ['requestUri' => '/checkers/game.php', 'currentSection' => 'games'],
     'htdocs/crabs/index.php' => ['requestUri' => '/crabs/', 'currentSection' => 'crabs'],
     'htdocs/trivia/index.php' => ['requestUri' => '/trivia/', 'currentSection' => 'games'],
     'htdocs/trivia/game.php' => ['requestUri' => '/trivia/game.php', 'currentSection' => 'games'],

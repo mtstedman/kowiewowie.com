@@ -270,6 +270,15 @@
           "sha256": "25eb5bc7daabd1fcffe13180825b570db97b3dd94f4830dc136794d626215a95"
         }
       ]
+    },
+    {
+      "version": 31,
+      "updates": [
+        {
+          "file": "updates/031_checkers_games.sql",
+          "sha256": "47590c7ef4e12eb4e59ef40dd88b1a7d236c088901fadb33248cd2a09b79767e"
+        }
+      ]
     }
   ]
 }

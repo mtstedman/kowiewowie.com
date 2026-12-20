@@ -1,0 +1,178 @@
+:root {
+    --checkers-ink: var(--ink);
+    --checkers-muted: var(--ink-soft);
+    --checkers-line: var(--line);
+    --checkers-accent: var(--accent);
+    --checkers-focus: var(--accent-warm);
+    --checkers-error: #ff77dc;
+    --checkers-success: #5ee6a0;
+    --checkers-black: #191b22;
+    --checkers-red: #c93743;
+}
+
+.checkers-page-shell { gap: clamp(0.75rem, 2vw, 1.25rem); }
+.checkers-page, .checkers-stack { display: grid; gap: clamp(0.8rem, 2vw, 1rem); min-width: 0; }
+
+.checkers-hero,
+.checkers-panel {
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background-color: var(--glass-tint);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    box-shadow: inset 0 0 0 1px var(--glass-border);
+    color: var(--checkers-ink);
+}
+
+.checkers-hero { display: grid; gap: 0.25rem; padding: clamp(0.8rem, 2.5vw, 1.25rem); }
+.checkers-hero h1 { max-width: 24ch; margin: 0; font-size: clamp(1.65rem, 1.45rem + 1vw, 2.35rem); line-height: 1.1; letter-spacing: 0; }
+.checkers-hero .eyebrow, .checkers-hero .lede { margin: 0; }
+.checkers-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 0.8fr); gap: clamp(1rem, 3vw, 1.5rem); align-items: start; min-width: 0; }
+.checkers-panel { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.35rem); }
+.checkers-section-heading { display: grid; gap: 0.25rem; }
+.checkers-section-heading .eyebrow, .checkers-section-heading h2, .checkers-game-card h3, .checkers-current-name { margin: 0; }
+.checkers-section-heading h2, .checkers-game-card h3 { color: var(--checkers-ink); line-height: 1.1; letter-spacing: 0; }
+
+.checkers-form { display: grid; gap: 0.8rem; }
+.checkers-new-game-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.checkers-field { display: grid; gap: 0.35rem; min-width: 0; color: var(--checkers-muted); font-size: 0.92rem; font-weight: 700; }
+.checkers-field input, .checkers-field select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    border: 1px solid var(--checkers-line);
+    border-radius: 8px;
+    background: rgba(8, 14, 27, 0.72);
+    color: var(--checkers-ink);
+    font: inherit;
+    font-weight: 600;
+    padding: 0.65rem 0.75rem;
+}
+#checkers-invite-url, #checkers-rejoin-url { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: 0.82rem; }
+.checkers-copy-box { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.8rem; align-items: end; min-width: 0; }
+.checkers-copy-box[hidden], .checkers-alert[hidden], .checkers-button[hidden], .checkers-panel[hidden] { display: none; }
+.checkers-copy-helper { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.checkers-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--checkers-line);
+    border-radius: 8px;
+    background: var(--panel-solid);
+    color: var(--checkers-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 800;
+    line-height: 1.1;
+    padding: 0.7rem 1rem;
+    text-decoration: none;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.checkers-button:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.checkers-button:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
+.checkers-button-primary { border-color: var(--checkers-accent); background: var(--checkers-accent); color: var(--paper); }
+.checkers-button-small { min-height: 2.35rem; padding: 0.5rem 0.75rem; }
+.checkers-field input:focus-visible, .checkers-field select:focus-visible, .checkers-button:focus-visible { outline: 3px solid var(--checkers-focus); outline-offset: 3px; }
+
+.checkers-message, .checkers-alert { margin: 0; color: var(--checkers-muted); font-weight: 700; overflow-wrap: anywhere; }
+.checkers-message { min-height: 1.4em; }
+.checkers-alert { padding: 0.75rem 0.9rem; border: 1px solid rgba(255, 119, 220, 0.45); border-radius: 8px; background: rgba(40, 6, 30, 0.6); color: var(--checkers-error); }
+.checkers-message[data-tone="success"], .checkers-alert[data-tone="success"] { color: var(--checkers-success); }
+.checkers-message[data-tone="error"], .checkers-alert[data-tone="error"] { color: var(--checkers-error); }
+.checkers-alert[data-tone="neutral"] { border-color: var(--checkers-line); background: rgba(8, 14, 27, 0.6); color: var(--checkers-ink); }
+
+.checkers-games-list { display: grid; gap: 0.75rem; min-width: 0; }
+.checkers-state-message { margin: 0; padding: 0.75rem 0.85rem; border: 1px solid var(--checkers-line); border-radius: 8px; background: rgba(8, 14, 27, 0.42); color: var(--checkers-muted); font-weight: 700; overflow-wrap: anywhere; }
+.checkers-state-message[data-tone="error"] { border-color: rgba(255, 119, 220, 0.45); color: var(--checkers-error); }
+.checkers-game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.9rem; min-width: 0; }
+.checkers-game-card { display: grid; gap: 0.7rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--checkers-line); border-radius: 8px; background: rgba(8, 14, 27, 0.56); }
+.checkers-game-card[data-your-turn="true"] { border-color: var(--checkers-focus); box-shadow: 0 0 0 1px rgba(249, 248, 113, 0.25), 0 0 22px rgba(249, 248, 113, 0.12); }
+.checkers-game-card h3 { font-size: 1.1rem; overflow-wrap: anywhere; }
+.checkers-kicker { color: var(--checkers-accent); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.checkers-game-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 0.7rem; margin: 0; color: var(--checkers-muted); }
+.checkers-game-meta dt { font-weight: 800; }
+.checkers-game-meta dd { min-width: 0; margin: 0; color: var(--checkers-ink); font-weight: 700; overflow-wrap: anywhere; }
+.checkers-color { display: inline-flex; align-items: center; gap: 0.4rem; }
+.checkers-color::before { content: ""; width: 0.8rem; height: 0.8rem; border: 1px solid rgba(255,255,255,0.35); border-radius: 50%; background: var(--checkers-black); }
+.checkers-color[data-color="red"]::before { background: var(--checkers-red); }
+
+@media (max-width: 900px) {
+    .checkers-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+    .checkers-new-game-form, .checkers-copy-box { grid-template-columns: minmax(0, 1fr); }
+    .checkers-form .checkers-button, .checkers-copy-box .checkers-button { width: 100%; }
+    .checkers-panel { padding: 0.9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .checkers-button { transition: none; }
+    .checkers-button:hover { transform: none; }
+}
+
+/* Playable checkers board ------------------------------------------------ */
+.checkers-text-link { color: var(--checkers-accent); }
+.checkers-game-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(17rem, 0.72fr); gap: clamp(1rem, 3vw, 1.5rem); align-items: start; min-width: 0; }
+.checkers-board-panel, .checkers-game-sidebar { min-width: 0; }
+.checkers-game-sidebar { display: grid; gap: 1rem; }
+.checkers-status-row, .checkers-button-row { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+.checkers-status-pill { display: inline-flex; align-items: center; min-height: 2.2rem; border: 1px solid var(--checkers-line); border-radius: 999px; background: rgba(8, 14, 27, 0.62); color: var(--checkers-ink); font-weight: 800; padding: 0.35rem 0.75rem; }
+.checkers-status-pill[data-tone="success"] { border-color: rgba(94, 230, 160, 0.55); color: var(--checkers-success); }
+.checkers-button-danger { border-color: rgba(255, 119, 220, 0.5); color: var(--checkers-error); }
+
+.checkers-board-frame { width: min(100%, 48rem); margin-inline: auto; border: clamp(0.35rem, 1vw, 0.65rem) solid #302519; border-radius: 10px; background: #302519 url('/assets/img/checkers/board-texture.png') center / cover; box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, 0.28); overflow: hidden; }
+.checkers-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: 100%; aspect-ratio: 1; min-width: 0; background: rgba(224, 197, 151, 0.9); touch-action: manipulation; }
+.checkers-board-row { display: contents; }
+.checkers-square { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; aspect-ratio: 1; border: 0; border-radius: 0; background: rgba(224, 197, 151, 0.88); color: inherit; cursor: default; padding: 7%; }
+.checkers-square[data-dark="true"] { background: rgba(83, 56, 37, 0.9); cursor: pointer; }
+.checkers-square::before { content: ""; position: absolute; inset: 8%; border: 0.18rem solid transparent; border-radius: 18%; pointer-events: none; transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease; }
+.checkers-square.is-last-move::before { background: rgba(94, 230, 160, 0.24); border-color: rgba(94, 230, 160, 0.48); }
+.checkers-square.is-movable::before { border-color: rgba(249, 248, 113, 0.75); }
+.checkers-square.is-mandatory::before { border-color: var(--checkers-error); box-shadow: inset 0 0 0 0.15rem rgba(255, 119, 220, 0.2); }
+.checkers-square.is-selected::before { border-color: var(--checkers-focus); background: rgba(249, 248, 113, 0.2); transform: scale(0.92); }
+.checkers-square.is-target::after { content: ""; position: absolute; width: 28%; aspect-ratio: 1; border-radius: 50%; background: var(--checkers-success); box-shadow: 0 0 0 0.22rem rgba(8, 14, 27, 0.42); pointer-events: none; }
+.checkers-square:focus-visible { z-index: 3; outline: 0.22rem solid var(--checkers-focus); outline-offset: -0.22rem; }
+
+.checkers-piece { position: relative; z-index: 1; display: grid; place-items: center; width: 88%; aspect-ratio: 1; border-radius: 50%; filter: drop-shadow(0 0.22rem 0.18rem rgba(0, 0, 0, 0.48)); pointer-events: none; }
+.checkers-piece img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.checkers-piece img[hidden] { display: none; }
+.checkers-piece--fallback { border: max(2px, 0.25vw) solid rgba(255, 255, 255, 0.38); background: var(--checkers-black); box-shadow: inset 0 0 0 0.18rem rgba(255, 255, 255, 0.08), inset 0 -0.45rem 0.65rem rgba(0, 0, 0, 0.35); }
+.checkers-piece--fallback.checkers-piece--red { background: var(--checkers-red); }
+.checkers-piece--fallback[data-king="true"]::after { content: "♛"; color: #fff2a8; font-size: clamp(0.75rem, 4.2vw, 2.5rem); line-height: 1; text-shadow: 0 0.1rem 0.12rem rgba(0, 0, 0, 0.7); }
+.checkers-board-help { margin: 0; color: var(--checkers-muted); font-size: 0.88rem; font-weight: 700; }
+
+.checkers-game-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.8rem; margin: 0; }
+.checkers-game-meta dt { color: var(--checkers-muted); font-weight: 800; }
+.checkers-game-meta dd { display: flex; justify-content: space-between; gap: 0.75rem; min-width: 0; margin: 0; color: var(--checkers-ink); font-weight: 800; overflow-wrap: anywhere; }
+.checkers-clock { flex: 0 0 auto; min-width: 4.8ch; color: var(--checkers-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-variant-numeric: tabular-nums; text-align: right; }
+.checkers-clock[data-running="true"] { color: var(--checkers-focus); }
+.checkers-result { margin: 0; color: var(--checkers-success); font-size: 1.08rem; font-weight: 850; }
+.checkers-notification-control { display: flex; gap: 0.55rem; align-items: center; color: var(--checkers-ink); font-weight: 750; }
+.checkers-profile-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.checkers-move-list { display: grid; gap: 0.35rem; max-height: 18rem; margin: 0; padding: 0 0 0 1.6rem; overflow-y: auto; color: var(--checkers-muted); }
+.checkers-move-list li { padding: 0.2rem 0.35rem; border-radius: 5px; font-weight: 700; }
+.checkers-move-list li:nth-child(even) { background: rgba(8, 14, 27, 0.34); }
+
+@media (max-width: 900px) {
+    .checkers-game-layout { grid-template-columns: minmax(0, 1fr); }
+    .checkers-game-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+    .checkers-game-sidebar { grid-template-columns: minmax(0, 1fr); }
+    .checkers-profile-form { grid-template-columns: minmax(0, 1fr); }
+    .checkers-status-row .checkers-button { flex: 1 1 auto; }
+    .checkers-board-panel { padding: clamp(0.45rem, 2vw, 0.75rem); }
+    .checkers-board-help { font-size: 0.78rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .checkers-square::before { transition: none; }
+}

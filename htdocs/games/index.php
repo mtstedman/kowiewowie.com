@@ -56,6 +56,13 @@ $metaDescription = 'Board games and per-game strategy notes from wowiekowie.com.
                     </article>
 
                     <article class="games-feature-card">
+                        <span class="feature-number">Jumping pieces</span>
+                        <h3>Checkers</h3>
+                        <p>Create an invite link, choose black or red, and jump your way across the board.</p>
+                        <a class="text-link" href="/checkers/" aria-label="Play Checkers">Play checkers <span aria-hidden="true">-&gt;</span></a>
+                    </article>
+
+                    <article class="games-feature-card">
                         <span class="feature-number">Breeding planner</span>
                         <h3>Palworld</h3>
                         <p>Combine your pals' passive traits and find a breeding route to your next partner.</p>

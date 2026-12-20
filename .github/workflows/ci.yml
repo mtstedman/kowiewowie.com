@@ -44,6 +44,9 @@ jobs:
           php tests/chess-opening-book-status.php
           php tests/chess-repository-query-count.php
           php tests/stratego-rules.php
+          php tests/checkers-rules.php
+          php tests/checkers-schema.php
+          php tests/checkers-multiplayer.php
 
       - name: Run chess browser regressions
         run: |
@@ -54,6 +57,7 @@ jobs:
           node tests/music-index-accessibility.test.mjs
           node tests/dongs-copy-feedback.test.mjs
           node tests/stratego-static.test.mjs
+          node tests/checkers-static.test.mjs
 
       - name: Run public UX accessibility regressions
         run: |
