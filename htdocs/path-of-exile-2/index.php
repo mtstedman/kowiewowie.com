@@ -117,7 +117,7 @@ $plannerVersion = is_file($plannerPath) ? (string) filemtime($plannerPath) : '1'
                             </label>
                             <button id="poe2-import-build" type="button" disabled>Import build</button>
                             <button id="poe2-export-build-file" type="button" disabled>Download .build file</button>
-                            <p class="poe2-help">For the in-game Build Planner: upload the file under Builds in your <a href="https://pathofexile2.com/my-account/builds" rel="noopener noreferrer" target="_blank">Path of Exile 2 account</a>, or on PC put it in <code>Documents/My Games/Path of Exile 2/BuildPlanner</code>. It carries the ascendancy and allocated passives only.</p>
+                            <p class="poe2-help">For the in-game Build Planner: upload the file under Builds in your <a href="https://pathofexile2.com/my-account/builds" rel="noopener noreferrer" target="_blank">Path of Exile 2 account</a>, or on PC put it in <code>Documents/My Games/Path of Exile 2/BuildPlanner</code>. It carries the ascendancy and allocated passives only. The file comes from this fan tool, which isn't affiliated with or endorsed by Grinding Gear Games in any way; uploading it is something you do yourself in your own account.</p>
                             <p id="poe2-share-status" class="poe2-saved-build-status" role="status" aria-live="polite" aria-atomic="true"></p>
                         </div>
                     </details>
@@ -194,7 +194,7 @@ $plannerVersion = is_file($plannerPath) ? (string) filemtime($plannerPath) : '1'
 
             <aside class="poe2-credits" aria-label="Data source and notices">
                 <p><strong>Data:</strong> Grinding Gear Games official passive-tree <span id="poe2-version">export</span>, pinned and stored in this site's database. This does not claim parity with the current live game.</p>
-                <p>Path of Exile 2, passive-tree names, stat text, and passive-tree artwork © Grinding Gear Games; the artwork is GGG's official tree export, served unmodified. This unofficial fan tool is not affiliated with or endorsed by Grinding Gear Games.</p>
+                <p>Path of Exile 2, passive-tree names, stat text, and passive-tree artwork © Grinding Gear Games; the artwork is GGG's official tree export, served unmodified. This unofficial fan tool isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
                 <p>Ordinary shared allocations only. Equipment estimates model the final displayed defenses entered here and one equipped main-hand weapon; they are not a full item or character simulation. Weapon-set allocations, attribute choices, jewels, item-granted passives, skills, enemies, and conditional or weapon-specific effects are not modelled. Point budgets are not enforced: the estimated level is a guide based on one passive point per level gained plus up to 24 ordinary campaign-granted points, and allocations beyond that standard budget are flagged rather than blocked.</p>
             </aside>
         </main>

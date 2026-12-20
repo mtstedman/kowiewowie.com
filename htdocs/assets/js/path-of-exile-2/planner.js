@@ -677,6 +677,9 @@ async function copyShare(kind) {
 // Share links longer than this are left out of a build file: the game's limit on the
 // field is undocumented, and the link is only a credit.
 const MAX_BUILD_FILE_LINK = 2000;
+// Travels with the file into the player's account and the game, so a build made here is
+// never mistaken for an official one. The wording follows GGG's third-party policy.
+const BUILD_FILE_DESCRIPTION = "Made with the wowiekowie.com passive-tree planner, a fan tool that isn't affiliated with or endorsed by Grinding Gear Games in any way.";
 
 // Download the build as a *.build file for the game's Build Planner.
 async function exportBuildFile() {
@@ -690,6 +693,7 @@ async function exportBuildFile() {
     const file = formatBuildFile({
       name,
       link: link.length <= MAX_BUILD_FILE_LINK ? link : page,
+      description: BUILD_FILE_DESCRIPTION,
       ascendancy_id: state.ascendancyId,
       allocated_node_ids: state.allocated,
     }, state.data);

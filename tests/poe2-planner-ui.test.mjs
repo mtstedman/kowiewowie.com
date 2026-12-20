@@ -650,7 +650,9 @@ test('the build downloads as a .build file the game can import', async (t) => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#poe2-export-build-file').click()]);
     assert.equal(download.suggestedFilename(), 'Slam-endgame.build');
     const file = JSON.parse(await readFile(await download.path(), 'utf8'));
-    assert.deepEqual(Object.keys(file), ['name', 'passives', 'link']);
+    assert.deepEqual(Object.keys(file), ['name', 'passives', 'link', 'description']);
+    assert.match(file.description, /isn't affiliated with or endorsed by Grinding Gear Games in any way/);
+    assert.equal(file.author, undefined);
     assert.equal(file.name, 'Slam: endgame');
     assert.deepEqual(file.passives, ['game_target', 'game_second']);
     assert.match(file.link, /^http:\/\/planner\.test\/#build=poe2b1\./);
