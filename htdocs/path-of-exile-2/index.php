@@ -37,7 +37,7 @@ $plannerVersion = is_file($plannerPath) ? (string) filemtime($plannerPath) : '1'
                         <label for="poe2-ascendancy">Ascendancy
                             <select id="poe2-ascendancy"></select>
                         </label>
-                        <p id="poe2-build-reset-help" class="poe2-help poe2-reset-help">Changing class or ascendancy resets allocations, marked nodes, considered nodes, and the current route. Equipment is kept and recalculated.</p>
+                        <p id="poe2-build-reset-help" class="poe2-help poe2-reset-help">Changing ascendancy keeps your allocations and marked passives. Changing class keeps the marks and whatever is still connected to the new start. Your work is remembered in this browser between visits.</p>
                     </fieldset>
 
                     <form id="poe2-search" class="poe2-search" role="search">
@@ -128,10 +128,11 @@ $plannerVersion = is_file($plannerPath) ? (string) filemtime($plannerPath) : '1'
                         <button id="poe2-zoom-in" type="button" aria-label="Zoom in" disabled>+</button>
                         <button id="poe2-fit" type="button" disabled>Fit tree</button>
                     </div>
-                    <div id="poe2-tree-guidance" class="poe2-tree-guidance">
+                    <details id="poe2-tree-guidance" class="poe2-tree-guidance">
+                        <summary>How to use the tree</summary>
                         <strong>Choose and mark nodes.</strong> Click or tap a node to select it; with an existing allocation, activation auto-connects a legal path. Activating an allocated node removes it and any nodes left disconnected. Drag to pan and use the wheel or controls to zoom.
                         <span>Keyboard: focus a node and press Enter or Space to activate it. On the tree, use arrow keys to pan, +/− to zoom, and 0 to fit.</span>
-                    </div>
+                    </details>
                     <svg id="poe2-tree" class="poe2-tree" role="application" aria-label="Interactive Path of Exile 2 passive tree" aria-describedby="poe2-tree-guidance" tabindex="0">
                         <defs id="poe2-art-defs"></defs>
                         <g id="poe2-viewport">

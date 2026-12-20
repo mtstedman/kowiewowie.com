@@ -69,6 +69,7 @@ async function planner(viewport = { width: 1280, height: 800 }, options = {}) {
     `);
     await page.evaluate((options) => {
         if (options.hash) window.history.replaceState(null, '', options.hash);
+        if (options.draft) window.localStorage.setItem('poe2-planner-draft-v1', JSON.stringify(options.draft));
         const nodes = [
             { id: 'root', name: 'Warrior start', kind: 'classStart', domain: 'passive', x: 0, y: 0, stats: [] },
             { id: 'target', name: 'Brute Strength', kind: 'small', domain: 'passive', x: 220, y: 0, stats: ['10% increased Physical Damage', 'Gain 5 Rage on Hit'] },
@@ -419,8 +420,13 @@ test('workflow copy, interaction guidance, and reset consequences are explicit',
 
     assert.match(await page.locator('#poe2-build-title').textContent(), /Set up/);
     assert.match(await page.locator('#poe2-must-have-title').textContent(), /Compute/);
-    assert.match(await page.locator('#poe2-build-reset-help').textContent(), /resets allocations, marked nodes, considered nodes, and the current route/);
+    assert.match(await page.locator('#poe2-build-reset-help').textContent(), /Changing ascendancy keeps your allocations and marked passives.*remembered in this browser/);
     assert.equal(await page.locator('#poe2-tree').getAttribute('aria-describedby'), 'poe2-tree-guidance');
+    // The help is closed until asked for, so it covers only its own label.
+    assert.equal(await page.locator('#poe2-tree-guidance').evaluate((help) => help.open), false);
+    assert.ok((await page.locator('#poe2-tree-guidance').boundingBox()).height < 40);
+    await page.locator('#poe2-tree-guidance summary').click();
+    assert.ok((await page.locator('#poe2-tree-guidance').boundingBox()).height > 60);
     const guidance = await page.locator('#poe2-tree-guidance').textContent();
     assert.match(guidance, /auto-connects a legal path/);
     assert.match(guidance, /removes it and any nodes left disconnected/);
@@ -747,4 +753,108 @@ test('legacy and malformed imports handle equipment safely on mobile', async (t)
             .every((button) => button.getBoundingClientRect().height >= 44),
     }));
     assert.deepEqual(layout, { overflow: false, touchTargets: true });
+});
+
+async function chooseOption(page, selector, value) {
+    await page.locator(selector).evaluate((select, next) => {
+        select.value = next;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
+}
+
+test('class and ascendancy changes keep choices, and the working build survives a reload', async (t) => {
+    const first = await planner({ width: 1280, height: 800 }, { ascendancy: true });
+    t.after(() => first.browser.close());
+    const { page } = first;
+
+    await selectBySearch(page, 'Brute Strength');
+    await page.locator('#poe2-toggle-node').click();
+    await selectBySearch(page, 'Iron Path');
+    await page.locator('#poe2-toggle-must-have').click();
+
+    await chooseOption(page, '#poe2-ascendancy', 'titan');
+    assert.equal(await page.locator('#poe2-passive-total').textContent(), '1');
+    assert.equal(await page.locator('#poe2-must-have-count').textContent(), '1');
+    assert.equal(await page.locator('#poe2-find-route').isDisabled(), false);
+    assert.match(await page.locator('#poe2-status').textContent(), /Your allocations and marked passives are kept/);
+    assert.equal(await page.locator('.poe2-node[data-node-id="second"]').evaluate((node) => node.classList.contains('is-must-have')), true);
+
+    await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('poe2-planner-draft-v1') || 'null')?.ascendancy_id === 'titan');
+    const draft = await page.evaluate(() => JSON.parse(window.localStorage.getItem('poe2-planner-draft-v1')));
+    assert.deepEqual(draft.allocated_node_ids, ['target']);
+    assert.deepEqual(draft.must_have_node_ids, ['second']);
+
+    await chooseOption(page, '#poe2-class', 'ranger');
+    assert.equal(await page.locator('#poe2-must-have-count').textContent(), '1');
+    assert.equal(await page.locator('#poe2-find-route').isDisabled(), false);
+
+    const second = await planner({ width: 1280, height: 800 }, { ascendancy: true, draft });
+    t.after(() => second.browser.close());
+    assert.match(await second.page.locator('#poe2-status').textContent(), /Picked up where you left off: 1 allocated passive, 1 must-have/);
+    assert.equal(await second.page.locator('#poe2-class').inputValue(), 'warrior');
+    assert.equal(await second.page.locator('#poe2-ascendancy').inputValue(), 'titan');
+    assert.equal(await second.page.locator('#poe2-passive-total').textContent(), '1');
+    assert.equal(await second.page.locator('#poe2-must-have-count').textContent(), '1');
+
+    const broken = await planner({ width: 1280, height: 800 }, { draft: { class_id: 'gone', allocated_node_ids: [], must_have_node_ids: [], considered_node_ids: [] } });
+    t.after(() => broken.browser.close());
+    assert.equal(await broken.page.locator('#poe2-class').inputValue(), 'warrior');
+    assert.equal(await broken.page.locator('#poe2-node-query').isDisabled(), false);
+});
+
+test('searching the same text again steps through every match', async (t) => {
+    const { browser, page } = await planner();
+    t.after(() => browser.close());
+
+    const search = async () => {
+        await page.locator('#poe2-node-query').fill('r');
+        await page.locator('#poe2-search').evaluate((form) => form.requestSubmit());
+        return page.locator('#poe2-status').textContent();
+    };
+    assert.match(await search(), /^Found Warrior start \(1 of 3; press Find again for the next\)\.$/);
+    assert.match(await search(), /^Found Brute Strength \(2 of 3/);
+    assert.match(await search(), /^Found Iron Path \(3 of 3/);
+    assert.match(await search(), /^Found Warrior start \(1 of 3/);
+    await selectBySearch(page, 'Iron Path');
+    assert.equal(await page.locator('#poe2-status').textContent(), 'Found Iron Path.');
+});
+
+test('every kind of edit is written to the browser draft as it is made', async (t) => {
+    const { browser, page } = await planner();
+    t.after(() => browser.close());
+
+    const draftWhen = async (predicate, arg) => {
+        await page.waitForFunction(`(${predicate})(JSON.parse(window.localStorage.getItem('poe2-planner-draft-v1') || 'null') || {}, ${JSON.stringify(arg ?? null)})`, null, { timeout: 3000 });
+    };
+    const ids = '(draft, want) => JSON.stringify([draft.allocated_node_ids, draft.must_have_node_ids, draft.considered_node_ids]) === JSON.stringify(want)';
+
+    await selectBySearch(page, 'Brute Strength');
+    await page.locator('#poe2-toggle-node').click();
+    await draftWhen(ids, [['target'], [], []]);
+
+    await selectBySearch(page, 'Iron Path');
+    await page.locator('#poe2-toggle-considered').click();
+    await draftWhen(ids, [['target'], [], ['second']]);
+    await page.locator('#poe2-toggle-must-have').click();
+    await draftWhen(ids, [['target'], ['second'], []]);
+
+    await queue(page, routeSuccess(['target', 'second']));
+    await page.locator('#poe2-find-route').click();
+    await draftWhen(ids, [['target', 'second'], ['second'], []]);
+
+    await page.locator('#poe2-toggle-node').click();
+    await draftWhen(ids, [['target'], ['second'], []]);
+
+    await page.locator('#poe2-toggle-must-have').click();
+    await draftWhen(ids, [['target'], [], []]);
+
+    await page.locator('#poe2-reset').click();
+    await draftWhen(ids, [[], [], []]);
+
+    await page.locator('.poe2-section').first().evaluate((section) => { section.open = true; });
+    await page.locator('#poe2-build-name').fill('Bleed axes');
+    await draftWhen('(draft) => draft.build_name === "Bleed axes"');
+
+    await chooseOption(page, '#poe2-class', 'ranger');
+    await draftWhen('(draft) => draft.class_id === "ranger"');
 });

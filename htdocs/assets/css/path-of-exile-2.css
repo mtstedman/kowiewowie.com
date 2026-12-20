@@ -247,6 +247,18 @@
     pointer-events: none;
 }
 
+/* Closed by default, so the tree is not covered until help is asked for. */
+.poe2-tree-guidance summary {
+    color: var(--ink-soft);
+    cursor: pointer;
+    /* Only the label takes clicks; the open text stays click-through. */
+    pointer-events: auto;
+}
+
+.poe2-tree-guidance:not([open]) {
+    padding: 0.3rem 0.6rem;
+}
+
 .poe2-tree-guidance strong {
     color: var(--poe2-gold);
 }
@@ -756,6 +768,9 @@
 
     .poe2-tree-guidance {
         max-width: calc(100% - 1.5rem);
+    }
+
+    .poe2-tree-guidance[open] {
         padding-right: 8.5rem;
     }
 
@@ -874,8 +889,11 @@
 
     .poe2-tree-guidance {
         top: 4rem;
-        padding-right: 0.7rem;
         font-size: 0.72rem;
+    }
+
+    .poe2-tree-guidance[open] {
+        padding-right: 0.7rem;
     }
 }
 

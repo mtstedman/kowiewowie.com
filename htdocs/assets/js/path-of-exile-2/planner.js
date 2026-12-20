@@ -428,6 +428,7 @@ function storeSavedBuild(build) {
   state.savedBuildOwner = build.owner;
   state.loadedBuildId = build.id;
   updateSavedBuildOwner();
+  scheduleDraftSave();
   renderSavedBuilds();
 }
 
@@ -492,7 +493,7 @@ function loadSavedBuild(build) {
 function buildVersionNote(build, origin) {
   return !build.tree_version || build.tree_version === state.data.version
     ? ''
-    : ` ${origin === 'saved' ? 'Saved' : 'Shared'} export ${build.tree_version} differs from loaded export ${state.data.version}.`;
+    : ` ${origin === 'saved' ? 'Saved' : origin === 'unsaved' ? 'Earlier' : 'Shared'} export ${build.tree_version} differs from loaded export ${state.data.version}.`;
 }
 
 // Puts a build into the planner: one of the visitor's saved builds, or one
@@ -565,6 +566,8 @@ function applyBuild(build, { report, origin, savedId }) {
 
     if (origin === 'saved') {
       report(`${build.build_name} loaded for ${build.character_name}.${versionNote}`);
+    } else if (origin === 'unsaved') {
+      report(`Picked up where you left off: ${plural(build.allocated_node_ids.length, 'allocated passive')}, ${plural(state.mustHaves.size, 'must-have')}.${versionNote}`);
     } else {
       const named = build.build_name ? `${build.build_name}${build.character_name ? ` for ${build.character_name}` : ''}` : 'Shared build';
       report(`${named} imported: ${plural(build.allocated_node_ids.length, 'allocated passive')}. Save it to keep a copy.${versionNote}`);
@@ -578,6 +581,55 @@ function applyBuild(build, { report, origin, savedId }) {
   } finally {
     setBuildsBusy(false);
   }
+}
+
+// The build being worked on is kept in this browser, so a reload or a later
+// visit picks up where the visitor left off without saving a named build.
+const DRAFT_KEY = 'poe2-planner-draft-v1';
+let draftReady = false;
+let draftTimer = 0;
+
+function writeDraft() {
+  window.clearTimeout(draftTimer);
+  draftTimer = 0;
+  if (!draftReady || !state.model || !state.data) return;
+  try {
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...currentSharedBuild(), loaded_build_id: state.loadedBuildId }));
+  } catch {
+    // Storage is unavailable or full: the planner works without a draft.
+  }
+}
+
+// Coalesces the several updates one action makes into a single write.
+function scheduleDraftSave() {
+  if (!draftReady || draftTimer) return;
+  draftTimer = window.setTimeout(writeDraft, 200);
+}
+
+function readDraft() {
+  let draft;
+  try {
+    draft = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || 'null');
+  } catch {
+    return null;
+  }
+  const idList = (value) => Array.isArray(value) && value.every((id) => typeof id === 'string');
+  if (!draft || typeof draft !== 'object' || typeof draft.class_id !== 'string'
+    || !idList(draft.allocated_node_ids) || !idList(draft.must_have_node_ids) || !idList(draft.considered_node_ids)) return null;
+  return {
+    ...draft,
+    ascendancy_id: typeof draft.ascendancy_id === 'string' ? draft.ascendancy_id : null,
+    character_name: typeof draft.character_name === 'string' ? draft.character_name : '',
+    build_name: typeof draft.build_name === 'string' ? draft.build_name : '',
+    loaded_build_id: typeof draft.loaded_build_id === 'string' ? draft.loaded_build_id : null,
+  };
+}
+
+// Returns whether a stored draft was put back into the planner.
+function restoreDraft() {
+  const draft = readDraft();
+  if (!draft) return false;
+  return applyBuild(draft, { report: setStatus, origin: 'unsaved', savedId: draft.loaded_build_id });
 }
 
 function setShareStatus(message, error = false) {
@@ -703,6 +755,7 @@ function renderMustHaves() {
   elements.findRoute.textContent = state.computing ? 'Computing…' : state.route?.stale ? 'Update route' : 'Find route';
   elements.routeControls.setAttribute('aria-busy', String(state.computing));
   elements.clearMustHaves.disabled = !usable || empty;
+  scheduleDraftSave();
   renderConsidered();
   syncClearRoute();
   syncSavedBuildControls();
@@ -913,6 +966,7 @@ function commitInventoryForm(form, announce = false) {
     const next = state.inventory.map((candidate) => candidate.slot === item.slot ? item : candidate);
     state.inventory = normalizeInventory(next);
     renderInventoryComparison();
+    scheduleDraftSave();
     setInventoryStatus(announce ? `${inventorySlotLabel(item.slot)} values applied.` : '');
     return true;
   } catch (error) {
@@ -1818,6 +1872,7 @@ function updateGraphState() {
   renderNetBonuses();
   renderInventoryComparison();
   updateDetails();
+  scheduleDraftSave();
 }
 
 // Selection-only refresh: the allocation is unchanged, so only the previously
@@ -2066,7 +2121,10 @@ function prunedAllocation(remaining) {
   return state.model.validateAllocation([...kept]).valid ? kept : null;
 }
 
-function rebuildModel(classId, ascendancyId, announce = true, preparedModel = null) {
+// With `carry`, the visitor's choices survive the change of class or
+// ascendancy: marks on nodes the new build still has are kept, and so is the
+// largest part of the allocation that is still legal from the new start.
+function rebuildModel(classId, ascendancyId, announce = true, preparedModel = null, carry = false) {
   const nextAscendancyId = ascendancyId || null;
   let nextModel;
   try {
@@ -2078,6 +2136,9 @@ function rebuildModel(classId, ascendancyId, announce = true, preparedModel = nu
     return false;
   }
 
+  const previous = carry && state.model
+    ? { allocated: [...state.allocated], mustHaves: [...state.mustHaves], considered: [...state.considered], route: state.route }
+    : null;
   state.model = nextModel;
   state.classId = classId;
   state.ascendancyId = nextAscendancyId;
@@ -2086,8 +2147,26 @@ function rebuildModel(classId, ascendancyId, announce = true, preparedModel = nu
   state.mustHaves = new Set();
   state.considered = new Set();
   state.route = null;
+  let dropped = 0;
+  if (previous) {
+    const nextIds = new Set(nextModel.nodes.map((node) => node.id));
+    const kept = (ids) => ids.filter((id) => nextIds.has(id) && !state.rootIds.has(id));
+    state.mustHaves = new Set(kept(previous.mustHaves));
+    state.considered = new Set(kept(previous.considered));
+    const allocated = kept(previous.allocated);
+    const legal = nextModel.validateAllocation(allocated).valid ? new Set(allocated) : prunedAllocation(allocated);
+    setAllocation(legal || new Set());
+    dropped = previous.allocated.length - state.allocated.size
+      + previous.mustHaves.length - state.mustHaves.size
+      + previous.considered.length - state.considered.size;
+    // The old route was computed for the old build; offer to update it.
+    if (previous.route && state.allocated.size > 0) state.route = { ...previous.route, stale: true };
+  }
   renderRouteSummary();
-  setRouteStatus('Choose and mark must-have nodes, then find a route.');
+  setRouteStatus(state.route
+    ? 'Route is out of date. Update it to use the current choices.'
+    : state.mustHaves.size > 0 ? 'Must-have passives kept. Find a route for this build.'
+      : 'Choose and mark must-have nodes, then find a route.');
   state.selectedId = nextModel.rootIds[0] || null;
   setEnabled(true);
   elements.retryButton.hidden = true;
@@ -2099,8 +2178,14 @@ function rebuildModel(classId, ascendancyId, announce = true, preparedModel = nu
   if (announce) {
     const className = selectedClass()?.name || classId;
     const ascendancyName = elements.ascendancySelect.selectedOptions[0]?.textContent || 'No ascendancy';
-    setStatus(`${className}, ${ascendancyName}: ${nextModel.nodes.length.toLocaleString()} nodes ready. Allocations reset for the new build.`);
+    const chosen = state.allocated.size + state.mustHaves.size + state.considered.size;
+    const carried = !previous || chosen + dropped === 0 ? ''
+      : dropped === 0 ? ' Your allocations and marked passives are kept.'
+        : chosen === 0 ? ` ${plural(dropped, 'choice')} did not fit this build and ${dropped === 1 ? 'was' : 'were'} dropped.`
+          : ` Your choices are kept, except ${plural(dropped, 'choice')} that did not fit this build.`;
+    setStatus(`${className}, ${ascendancyName}: ${nextModel.nodes.length.toLocaleString()} nodes ready.${carried}`);
   }
+  scheduleDraftSave();
   return true;
 }
 
@@ -2132,6 +2217,9 @@ async function initialize() {
       return;
     }
     setStatus(`Export ${data.version} loaded. Choose a class or inspect the tree.`);
+    // A share link in the address wins over the build left in this browser.
+    if (extractBuildCode(window.location.hash) === null) restoreDraft();
+    draftReady = true;
     await importFromLocation();
   } catch (error) {
     state.data = null;
@@ -2154,11 +2242,11 @@ async function initialize() {
 
 elements.classSelect.addEventListener('change', () => {
   populateAscendancies('');
-  rebuildModel(elements.classSelect.value, null);
+  rebuildModel(elements.classSelect.value, null, true, null, true);
 });
 
 elements.ascendancySelect.addEventListener('change', () => {
-  rebuildModel(elements.classSelect.value, elements.ascendancySelect.value || null);
+  rebuildModel(elements.classSelect.value, elements.ascendancySelect.value || null, true, null, true);
 });
 
 elements.savedBuildForm.addEventListener('submit', (event) => {
@@ -2170,6 +2258,10 @@ elements.saveBuildAsNew.addEventListener('click', () => {
   void saveCurrentBuild(true);
 });
 
+// The last node search: { query, model, index } or null.
+/** @type {{ query: string, model: unknown, index: number } | null} */
+let lastSearch = null;
+
 elements.searchForm.addEventListener('submit', (event) => {
   event.preventDefault();
   if (!state.model) return;
@@ -2178,14 +2270,24 @@ elements.searchForm.addEventListener('submit', (event) => {
     setStatus('Enter a node name or ID to search.', true);
     return;
   }
-  const exact = state.model.nodes.find((node) => node.id.toLocaleLowerCase() === query || node.name.toLocaleLowerCase() === query);
-  const match = exact || state.model.nodes.find((node) => node.name.toLocaleLowerCase().includes(query) || node.id.toLocaleLowerCase().includes(query));
-  if (!match) {
+  // Exact names and IDs come first, then partial matches; searching the same
+  // text again steps to the next match.
+  const exact = state.model.nodes.filter((node) => node.id.toLocaleLowerCase() === query || node.name.toLocaleLowerCase() === query);
+  const partial = state.model.nodes.filter((node) => !exact.includes(node)
+    && (node.name.toLocaleLowerCase().includes(query) || node.id.toLocaleLowerCase().includes(query)));
+  const matches = [...exact, ...partial];
+  if (matches.length === 0) {
+    lastSearch = null;
     setStatus(`No node matched “${elements.searchInput.value.trim()}” in this build.`, true);
     return;
   }
+  const repeated = lastSearch && lastSearch.query === query && lastSearch.model === state.model;
+  const index = repeated ? (lastSearch.index + 1) % matches.length : 0;
+  lastSearch = { query, model: state.model, index };
+  const match = matches[index];
   centerNode(match.id);
-  setStatus(`Found ${match.name || `node ${match.id}`}.`);
+  const position = matches.length > 1 ? ` (${index + 1} of ${matches.length.toLocaleString()}; press Find again for the next)` : '';
+  setStatus(`Found ${match.name || `node ${match.id}`}${position}.`);
 });
 
 elements.toggleNode.addEventListener('click', tryAllocationChange);
@@ -2382,6 +2484,11 @@ window.addEventListener('resize', () => {
   hideTooltip();
   applyTransform();
 });
+
+elements.characterName.addEventListener('input', scheduleDraftSave);
+elements.buildName.addEventListener('input', scheduleDraftSave);
+// A pending write must not be lost when the page is closed or reloaded.
+window.addEventListener('pagehide', writeDraft);
 
 renderInventoryManager();
 renderInventoryComparison();
