@@ -2082,7 +2082,14 @@ function tryAllocationChange() {
   const validation = state.model.validateAllocation([...candidate]);
   let next = candidate;
   if (!validation.valid) {
-    next = removing ? prunedAllocation(candidate) : null;
+    if (removing) {
+      next = prunedAllocation(candidate);
+    } else {
+      // A node that is not adjacent yet is reached by the shortest legal path
+      // from what is allocated (or from the starts), as a click on the tree does.
+      const connection = findConnection(state.model, [...state.allocated], nodeId);
+      next = connection.ok ? new Set([...state.allocated, ...connection.nodeIds]) : null;
+    }
     if (!next) {
       setStatus(validation.reason || 'That allocation is not legal.', true);
       return;
@@ -2093,6 +2100,11 @@ function tryAllocationChange() {
   invalidateRoute();
   const node = state.nodeById.get(nodeId);
   const name = node.name || `Node ${nodeId}`;
+  const connecting = removing ? 0 : next.size - candidate.size;
+  if (connecting > 0) {
+    setStatus(`${name} allocated with ${plural(connecting, 'connecting node')} added.`);
+    return;
+  }
   const dependents = candidate.size - next.size;
   if (dependents > 0) {
     setStatus(`${name} removed, along with ${plural(dependents, 'dependent node')} no longer connected to a start.`);

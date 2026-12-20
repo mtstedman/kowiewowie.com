@@ -858,3 +858,14 @@ test('every kind of edit is written to the browser draft as it is made', async (
     await chooseOption(page, '#poe2-class', 'ranger');
     await draftWhen('(draft) => draft.class_id === "ranger"');
 });
+
+test('Allocate on a node that is not adjacent yet adds the connecting path', async (t) => {
+    // The fixture rejects "second" on its own, as the model rejects a node with no path to a start.
+    const { browser, page } = await planner({ width: 1280, height: 800 }, { invalidAllocation: 'second' });
+    t.after(() => browser.close());
+
+    await selectBySearch(page, 'Iron Path');
+    await page.locator('#poe2-toggle-node').click();
+    assert.equal(await page.locator('#poe2-passive-total').textContent(), '2');
+    assert.equal(await page.locator('#poe2-status').textContent(), 'Iron Path allocated with 1 connecting node added.');
+});
