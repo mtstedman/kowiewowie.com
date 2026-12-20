@@ -12,6 +12,8 @@ import * as buildsApi from './builds-api.js?v=14de1306bb90';
 // @ts-ignore
 import * as buildCode from './build-code.js?v=8e57f78d8ca4';
 // @ts-ignore
+import * as buildFile from './build-file.js?v=753b81c000af';
+// @ts-ignore
 import * as inventoryModule from './inventory.js?v=710599b204ac';
 // @ts-ignore
 import * as treeArt from './tree-art.js?v=7ad1be4bc152';
@@ -21,6 +23,7 @@ const { findMinimalRoute, findConnection } = /** @type {typeof import('./optimiz
 const { listBuilds, createBuild, updateBuild, deleteBuild } = /** @type {typeof import('./builds-api.js')} */ (buildsApi);
 const { TREE_ART } = /** @type {typeof import('./tree-art.js')} */ (treeArt);
 const { encodeBuildCode, decodeBuildCode, extractBuildCode } = /** @type {typeof import('./build-code.js')} */ (buildCode);
+const { BuildFileError, formatBuildFile, serializeBuildFile, buildFileName } = /** @type {typeof import('./build-file.js')} */ (buildFile);
 const { InventoryError, normalizeInventory, calculateInventoryStats } = /** @type {typeof import('./inventory.js')} */ (inventoryModule);
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -134,6 +137,7 @@ const elements = {
   clearConsidered: /** @type {HTMLButtonElement} */ (document.querySelector('#poe2-clear-considered')),
   copyLink: /** @type {HTMLButtonElement} */ (document.querySelector('#poe2-copy-link')),
   copyCode: /** @type {HTMLButtonElement} */ (document.querySelector('#poe2-copy-code')),
+  exportBuildFile: /** @type {HTMLButtonElement} */ (document.querySelector('#poe2-export-build-file')),
   importCode: /** @type {HTMLTextAreaElement} */ (document.querySelector('#poe2-import-code')),
   importBuild: /** @type {HTMLButtonElement} */ (document.querySelector('#poe2-import-build')),
   shareStatus: /** @type {HTMLParagraphElement} */ (document.querySelector('#poe2-share-status')),
@@ -317,6 +321,7 @@ function syncSavedBuildControls() {
   elements.saveBuildAsNew.disabled = unavailable;
   elements.copyLink.disabled = unavailable;
   elements.copyCode.disabled = unavailable;
+  elements.exportBuildFile.disabled = unavailable;
   elements.importBuild.disabled = unavailable;
   for (const button of elements.savedBuildList.querySelectorAll('button')) {
     button.disabled = state.buildsBusy || (button.dataset.buildAction === 'load' && !plannerUsable());
@@ -666,6 +671,40 @@ async function copyShare(kind) {
     elements.importCode.value = text;
     elements.importCode.select();
     setShareStatus(`Copy the selected ${kind === 'link' ? 'link' : 'code'} to share it.`);
+  }
+}
+
+// Share links longer than this are left out of a build file: the game's limit on the
+// field is undocumented, and the link is only a credit.
+const MAX_BUILD_FILE_LINK = 2000;
+
+// Download the build as a *.build file for the game's Build Planner.
+async function exportBuildFile() {
+  if (!plannerUsable()) return;
+  const classOption = selectedClass();
+  const ascendancy = classOption?.ascendancies.find((option) => option.id === state.ascendancyId);
+  const name = elements.buildName.value.trim() || `${ascendancy?.name || classOption?.name || 'Path of Exile 2'} build`;
+  const page = `${window.location.origin}${window.location.pathname}`;
+  const link = `${page}#build=${await encodeBuildCode(currentSharedBuild())}`;
+  try {
+    const file = formatBuildFile({
+      name,
+      link: link.length <= MAX_BUILD_FILE_LINK ? link : page,
+      ascendancy_id: state.ascendancyId,
+      allocated_node_ids: state.allocated,
+    }, state.data);
+    const url = URL.createObjectURL(new Blob([serializeBuildFile(file)], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = buildFileName(name);
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    setShareStatus(`Downloaded ${anchor.download} with ${file.passives.length} ${file.passives.length === 1 ? 'passive' : 'passives'}.`);
+  } catch (error) {
+    if (!(error instanceof BuildFileError)) throw error;
+    setShareStatus(error.message, true);
   }
 }
 
@@ -2328,6 +2367,7 @@ window.addEventListener('hashchange', () => {
 });
 elements.copyLink.addEventListener('click', () => { void copyShare('link'); });
 elements.copyCode.addEventListener('click', () => { void copyShare('code'); });
+elements.exportBuildFile.addEventListener('click', () => { void exportBuildFile(); });
 elements.importBuild.addEventListener('click', () => { void importShared(elements.importCode.value); });
 elements.findRoute.addEventListener('click', computeRoute);
 elements.clearMustHaves.addEventListener('click', clearMustHaves);

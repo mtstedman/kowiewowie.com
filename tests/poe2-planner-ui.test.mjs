@@ -8,6 +8,7 @@ const styles = await readFile(new URL('../htdocs/assets/css/path-of-exile-2.css'
 const source = await readFile(new URL('../htdocs/assets/js/path-of-exile-2/planner.js', import.meta.url), 'utf8');
 const inventorySource = await readFile(new URL('../htdocs/assets/js/path-of-exile-2/inventory.js', import.meta.url), 'utf8');
 const buildCodeSource = await readFile(new URL('../htdocs/assets/js/path-of-exile-2/build-code.js', import.meta.url), 'utf8');
+const buildFileSource = await readFile(new URL('../htdocs/assets/js/path-of-exile-2/build-file.js', import.meta.url), 'utf8');
 const main = template.match(/<main class="poe2-page">[\s\S]*?<\/main>/)?.[0];
 assert.ok(main, 'POE2 planner main template should be available to the browser fixture');
 const executableInventory = inventorySource.replaceAll('export class ', 'class ').replaceAll('export function ', 'function ');
@@ -16,6 +17,7 @@ const executableBuildCode = buildCodeSource
     .replaceAll('export class ', 'class ')
     .replaceAll('export async function ', 'async function ')
     .replaceAll('export function ', 'function ');
+const executableBuildFile = buildFileSource.replaceAll('export class ', 'class ').replaceAll('export function ', 'function ');
 const script = `
 const inventoryModule = (() => {
     ${executableInventory}
@@ -26,6 +28,10 @@ const buildCode = (() => {
     return { BuildCodeError, encodeBuildCode, decodeBuildCode, extractBuildCode };
 })();
 window.__poe2BuildCode = buildCode;
+const buildFile = (() => {
+    ${executableBuildFile}
+    return { BuildFileError, formatBuildFile, serializeBuildFile, buildFileName };
+})();
 const treeData = window.__poe2Modules.treeData;
 const optimizer = window.__poe2Modules.optimizer;
 const buildsApi = window.__poe2Modules.buildsApi;
@@ -97,7 +103,7 @@ async function planner(viewport = { width: 1280, height: 800 }, options = {}) {
         const data = { version: 'fixture', classes: [
             { id: 'warrior', name: 'Warrior', ascendancies: [{ id: 'titan', name: 'Titan' }] },
             { id: 'ranger', name: 'Ranger', ascendancies: [] },
-        ] };
+        ], nodes, raw: { nodes: Object.fromEntries(nodes.map((node) => [node.id, { id: `game_${node.id}` }])) } };
         const model = {
             nodes,
             edges,
@@ -628,6 +634,27 @@ test('equipment edits, allocated passives, save/load, and share/import stay join
     await page.locator('#poe2-import-build').click();
     await page.waitForFunction(() => document.querySelector('.poe2-inventory-form[data-slot="body_armour"]'));
     assert.equal(await page.locator('.poe2-inventory-form[data-slot="body_armour"] [name="armour"]').inputValue(), '100');
+});
+
+test('the build downloads as a .build file the game can import', async (t) => {
+    const { browser, page } = await planner();
+    t.after(() => browser.close());
+
+    await selectBySearch(page, 'Brute Strength');
+    await page.locator('#poe2-toggle-node').click();
+    await selectBySearch(page, 'Iron Path');
+    await page.locator('#poe2-toggle-node').click();
+    await page.locator('summary').filter({ hasText: 'Saved builds' }).click();
+    await page.locator('#poe2-build-name').fill('Slam: endgame');
+    await page.locator('summary').filter({ hasText: 'Share build' }).click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#poe2-export-build-file').click()]);
+    assert.equal(download.suggestedFilename(), 'Slam-endgame.build');
+    const file = JSON.parse(await readFile(await download.path(), 'utf8'));
+    assert.deepEqual(Object.keys(file), ['name', 'passives', 'link']);
+    assert.equal(file.name, 'Slam: endgame');
+    assert.deepEqual(file.passives, ['game_target', 'game_second']);
+    assert.match(file.link, /^http:\/\/planner\.test\/#build=poe2b1\./);
+    assert.match(await page.locator('#poe2-share-status').textContent(), /Downloaded Slam-endgame\.build with 2 passives\./);
 });
 
 test('a malformed build hash leaves the initialized tree usable', async (t) => {
