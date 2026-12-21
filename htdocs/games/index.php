@@ -63,6 +63,13 @@ $metaDescription = 'Board games and per-game strategy notes from wowiekowie.com.
                     </article>
 
                     <article class="games-feature-card">
+                        <span class="feature-number">Mystery faces</span>
+                        <h3>Guess Who</h3>
+                        <p>Invite a friend, ask yes-or-no questions, and narrow the board to their secret character.</p>
+                        <a class="text-link" href="/guess-who/" aria-label="Play Guess Who">Play Guess Who <span aria-hidden="true">-&gt;</span></a>
+                    </article>
+
+                    <article class="games-feature-card">
                         <span class="feature-number">Four-player strategy</span>
                         <h3>Blokus</h3>
                         <p>Invite three players, fit colorful pieces corner to corner, and compete for the most space.</p>

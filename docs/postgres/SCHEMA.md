@@ -1,9 +1,9 @@
-<!-- schema-version: 32 -->
+<!-- schema-version: 33 -->
 
 # PostgreSQL schema
 
 The wowiekowie.com database schema is pinned by [`VERSION`](VERSION). The
-current release pin is **version 32**. `migration-chain.json` is the ordered,
+current release pin is **version 33**. `migration-chain.json` is the ordered,
 machine-readable history, and every executable SQL update lives in `updates/`.
 
 The version pin describes the schema required by the same application release.
@@ -49,13 +49,14 @@ per-file execution ledger.
 | 30 | `030_chess_play_clock.sql` | Per-color elapsed play clocks for chess games, without a time control or flag-fall |
 | 31 | `031_checkers_games.sql` | Online checkers games, seated players, play and spectate links, move history, clocks, and takebacks |
 | 32 | `032_blokus_games.sql` | Durable four-player Blokus games, color seats, reusable play and spectate links, rejoin tokens, and move history |
+| 33 | `033_guess_who_games.sql` | Online Guess Who games, red and blue seats, reusable play and spectate links, rejoin tokens, and state-based turn history |
 
 The two historical filenames beginning with `002` are intentionally preserved:
 their full basenames are already stored in production's migration ledger. The
 ledger keys on full basenames, so the two `013` and two `024` files are also
 distinct updates.
 
-## Current version 32 inventory
+## Current version 33 inventory
 
 - Authentication: `users`, `oauth_accounts`, `oauth_authorization_requests`,
   and `refresh_tokens`
@@ -71,6 +72,8 @@ distinct updates.
   elapsed play time
 - Checkers: `checkers_games`, `checkers_game_players`, `checkers_game_links`, and
   `checkers_game_moves`
+- Guess Who: `guess_who_games`, `guess_who_game_players`, and
+  `guess_who_game_links`
 - Blokus: `blokus_games`, `blokus_game_players`, `blokus_game_links`, and
   `blokus_game_moves`
 - Trivia: `trivia_rooms`, `trivia_players`, `trivia_room_links`,

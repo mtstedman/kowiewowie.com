@@ -1,0 +1,153 @@
+:root {
+    --guess-who-ink: var(--ink);
+    --guess-who-muted: var(--ink-soft);
+    --guess-who-line: var(--line);
+    --guess-who-accent: var(--accent);
+    --guess-who-focus: var(--accent-warm);
+    --guess-who-panel: var(--panel-solid);
+    --guess-who-error: #ff77dc;
+    --guess-who-success: #5ee6a0;
+    --guess-who-red: #d94b5b;
+    --guess-who-blue: #4f8ee8;
+}
+
+.guess-who-page-shell { gap: clamp(0.75rem, 2vw, 1.25rem); }
+.guess-who-page,
+.guess-who-stack { display: grid; gap: clamp(0.8rem, 2vw, 1rem); min-width: 0; }
+.guess-who-page { max-width: 100%; overflow-x: clip; }
+
+.guess-who-hero,
+.guess-who-panel,
+.guess-who-detail-section {
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background-color: var(--glass-tint);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    box-shadow: inset 0 0 0 1px var(--glass-border);
+    color: var(--guess-who-ink);
+}
+
+.guess-who-hero { display: grid; gap: 0.25rem; padding: clamp(0.8rem, 2.5vw, 1.25rem); }
+.guess-who-hero h1 { max-width: 25ch; margin: 0; font-size: clamp(1.65rem, 1.45rem + 1vw, 2.35rem); line-height: 1.1; letter-spacing: 0; }
+.guess-who-hero .eyebrow,
+.guess-who-hero .lede { margin: 0; }
+.guess-who-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 0.8fr); gap: clamp(1rem, 3vw, 1.5rem); align-items: start; min-width: 0; }
+.guess-who-panel,
+.guess-who-detail-section { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.35rem); }
+.guess-who-section-heading { display: grid; gap: 0.25rem; min-width: 0; }
+.guess-who-section-heading .eyebrow,
+.guess-who-section-heading h2,
+.guess-who-game-card h3,
+.guess-who-current-name { margin: 0; }
+.guess-who-section-heading h2,
+.guess-who-game-card h3 { color: var(--guess-who-ink); line-height: 1.1; letter-spacing: 0; overflow-wrap: anywhere; }
+
+.guess-who-form { display: grid; gap: 0.8rem; min-width: 0; }
+.guess-who-new-game-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.guess-who-field { display: grid; gap: 0.35rem; min-width: 0; color: var(--guess-who-muted); font-size: 0.92rem; font-weight: 700; }
+.guess-who-field input,
+.guess-who-field select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    border: 1px solid var(--guess-who-line);
+    border-radius: 8px;
+    background: rgba(8, 14, 27, 0.72);
+    color: var(--guess-who-ink);
+    font: inherit;
+    font-weight: 600;
+    padding: 0.65rem 0.75rem;
+}
+#guess-who-invite-url,
+#guess-who-rejoin-url { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: 0.82rem; }
+.guess-who-copy-box { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.8rem; align-items: end; min-width: 0; }
+.guess-who-copy-box[hidden],
+.guess-who-alert[hidden],
+.guess-who-button[hidden],
+.guess-who-panel[hidden] { display: none; }
+.guess-who-copy-helper { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.guess-who-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--guess-who-line);
+    border-radius: 8px;
+    background: var(--guess-who-panel);
+    color: var(--guess-who-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 800;
+    line-height: 1.1;
+    padding: 0.7rem 1rem;
+    text-align: center;
+    text-decoration: none;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.guess-who-button:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.guess-who-button:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
+.guess-who-button-primary { border-color: var(--guess-who-accent); background: var(--guess-who-accent); color: var(--paper); }
+.guess-who-button-small { min-height: 2.75rem; padding: 0.55rem 0.8rem; }
+.guess-who-button-danger { border-color: rgba(255, 119, 220, 0.5); color: var(--guess-who-error); }
+.guess-who-field input:focus-visible,
+.guess-who-field select:focus-visible,
+.guess-who-button:focus-visible { outline: 3px solid var(--guess-who-focus); outline-offset: 3px; }
+
+.guess-who-message,
+.guess-who-alert { margin: 0; color: var(--guess-who-muted); font-weight: 700; overflow-wrap: anywhere; }
+.guess-who-message { min-height: 1.4em; }
+.guess-who-alert { padding: 0.75rem 0.9rem; border: 1px solid rgba(255, 119, 220, 0.45); border-radius: 8px; background: rgba(40, 6, 30, 0.6); color: var(--guess-who-error); }
+.guess-who-message[data-tone="success"],
+.guess-who-alert[data-tone="success"] { color: var(--guess-who-success); }
+.guess-who-message[data-tone="error"],
+.guess-who-alert[data-tone="error"] { color: var(--guess-who-error); }
+.guess-who-alert[data-tone="neutral"] { border-color: var(--guess-who-line); background: rgba(8, 14, 27, 0.6); color: var(--guess-who-ink); }
+
+.guess-who-games-list { display: grid; gap: 0.75rem; min-width: 0; }
+.guess-who-state-message { margin: 0; padding: 0.75rem 0.85rem; border: 1px solid var(--guess-who-line); border-radius: 8px; background: rgba(8, 14, 27, 0.42); color: var(--guess-who-muted); font-weight: 700; overflow-wrap: anywhere; }
+.guess-who-state-message[data-tone="error"] { border-color: rgba(255, 119, 220, 0.45); color: var(--guess-who-error); }
+.guess-who-game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.9rem; min-width: 0; }
+.guess-who-game-card { display: grid; gap: 0.7rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--guess-who-line); border-radius: 8px; background: rgba(8, 14, 27, 0.56); }
+.guess-who-game-card[data-your-turn="true"] { border-color: var(--guess-who-focus); box-shadow: 0 0 0 1px rgba(249, 248, 113, 0.25), 0 0 22px rgba(249, 248, 113, 0.12); }
+.guess-who-game-card h3 { font-size: 1.1rem; }
+.guess-who-kicker { color: var(--guess-who-accent); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.guess-who-game-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 0.7rem; margin: 0; color: var(--guess-who-muted); }
+.guess-who-game-meta dt { font-weight: 800; }
+.guess-who-game-meta dd { min-width: 0; margin: 0; color: var(--guess-who-ink); font-weight: 700; overflow-wrap: anywhere; }
+.guess-who-color { display: inline-flex; align-items: center; gap: 0.4rem; }
+.guess-who-color::before { content: ""; width: 0.8rem; height: 0.8rem; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; background: var(--guess-who-blue); }
+.guess-who-color[data-color="red"]::before { background: var(--guess-who-red); }
+
+.guess-who-status-pill { display: inline-flex; align-items: center; min-height: 2.75rem; border: 1px solid var(--guess-who-line); border-radius: 999px; background: rgba(8, 14, 27, 0.62); color: var(--guess-who-ink); font-weight: 800; padding: 0.35rem 0.75rem; }
+.guess-who-status-pill[data-tone="success"] { border-color: rgba(94, 230, 160, 0.55); color: var(--guess-who-success); }
+.guess-who-button-row { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; min-width: 0; }
+.guess-who-rules { display: grid; gap: 0.55rem; margin: 0; padding-left: 1.25rem; color: var(--guess-who-muted); }
+.guess-who-rules li { padding-left: 0.2rem; overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+    .guess-who-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+    .guess-who-new-game-form,
+    .guess-who-copy-box { grid-template-columns: minmax(0, 1fr); }
+    .guess-who-form .guess-who-button,
+    .guess-who-copy-box .guess-who-button,
+    .guess-who-button-row .guess-who-button { width: 100%; }
+    .guess-who-panel,
+    .guess-who-detail-section { padding: 0.9rem; }
+    .guess-who-game-meta { grid-template-columns: minmax(0, 1fr); }
+    .guess-who-game-meta dd { margin-bottom: 0.25rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .guess-who-button { transition: none; }
+    .guess-who-button:hover { transform: none; }
+}

@@ -47,6 +47,9 @@ jobs:
           php tests/checkers-rules.php
           php tests/checkers-schema.php
           php tests/checkers-multiplayer.php
+          php tests/guess-who-rules.php
+          php tests/guess-who-schema.php
+          php tests/guess-who-multiplayer.php
 
       - name: Run chess browser regressions
         run: |
@@ -58,6 +61,8 @@ jobs:
           node tests/dongs-copy-feedback.test.mjs
           node tests/stratego-static.test.mjs
           node tests/checkers-static.test.mjs
+          node tests/guess-who-lobby.test.mjs
+          node tests/guess-who-game.test.mjs
 
       - name: Run public UX accessibility regressions
         run: |

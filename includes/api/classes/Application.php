@@ -13,6 +13,7 @@ use Wowie\Api\Chess\ChessEngine;
 use Wowie\Api\Chess\ChessIdentityService;
 use Wowie\Api\Chess\ChessRepository;
 use Wowie\Api\Checkers\CheckersRepository;
+use Wowie\Api\GuessWho\GuessWhoRepository;
 use Wowie\Api\Blokus\BlokusRepository;
 use Wowie\Api\Collectibles\CollectibleCollectionRepository;
 use Wowie\Api\Collectibles\CollectiblesRepository;
@@ -40,6 +41,7 @@ final class Application
     private readonly ScryfallClient $scryfall;
     private readonly ChessRepository $chess;
     private readonly CheckersRepository $checkers;
+    private readonly GuessWhoRepository $guessWho;
     private readonly BlokusRepository $blokus;
     private readonly ChessIdentityService $chessGuests;
     private readonly TriviaIdentityService $triviaGuests;
@@ -70,6 +72,7 @@ final class Application
         $this->scryfall = new ScryfallClient();
         $this->chess = new ChessRepository($pdo, new ChessEngine());
         $this->checkers = new CheckersRepository($pdo);
+        $this->guessWho = new GuessWhoRepository($pdo);
         $this->blokus = new BlokusRepository($pdo);
         $this->chessGuests = new ChessIdentityService($pdo);
         $this->triviaGuests = new TriviaIdentityService($pdo);
@@ -136,7 +139,7 @@ final class Application
                     'refresh' => '/v1/auth/refresh',
                     'oauth' => ['/v1/auth/oauth/google/start', '/v1/auth/oauth/github/start'],
                 ],
-                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/blokus/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
+                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/blokus/games', '/v1/checkers/games', '/v1/guess-who/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
             ]);
         }
 
@@ -287,6 +290,11 @@ final class Application
         $checkersResponse = $this->dispatchCheckers($request);
         if ($checkersResponse !== null) {
             return $checkersResponse;
+        }
+
+        $guessWhoResponse = $this->dispatchGuessWho($request);
+        if ($guessWhoResponse !== null) {
+            return $guessWhoResponse;
         }
 
         $triviaResponse = $this->dispatchTrivia($request);
@@ -830,6 +838,180 @@ final class Application
             return $this->withChessIdentity(Response::json([
                 'data' => $this->blokus->submitMove($publicId, $body, $identity),
             ]), $identity);
+        }
+
+        return null;
+    }
+
+    private function dispatchGuessWho(Request $request): ?Response
+    {
+        if ($request->path === '/v1/guess-who/games') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                $limit = isset($request->query['limit']) ? (int) $request->query['limit'] : 100;
+                $offset = isset($request->query['offset']) ? (int) $request->query['offset'] : 0;
+                $games = $this->guessWho->listGamesForIdentity($identity, $limit, $offset);
+                return $this->withChessIdentity(Response::json([
+                    'data' => $games,
+                    'meta' => [
+                        'limit' => max(1, min(100, $limit)),
+                        'offset' => max(0, $offset),
+                        'count' => count($games),
+                    ],
+                ]), $identity);
+            }
+            if ($request->method === 'POST') {
+                $body = $request->json();
+                if (isset($body['creator_color'])
+                    && (!is_string($body['creator_color'])
+                        || !in_array(strtolower(trim($body['creator_color'])), ['red', 'blue', 'random'], true))) {
+                    throw new ApiException(422, 'validation_failed', 'creator_color must be red, blue or random.');
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->guessWho->createGame($body, $identity),
+                ], 201), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Guess Who games.');
+        }
+
+        if ($request->path === '/v1/guess-who/profile') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            if ($request->method === 'PATCH') {
+                $body = $request->json();
+                $displayName = $body['display_name'] ?? null;
+                if (!is_string($displayName)) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $displayName = trim($displayName);
+                if ($displayName === '' || mb_strlen($displayName) > 40) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+
+                $identity['guest_profile'] = $this->chessGuests->updateDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    $displayName,
+                );
+                $this->guessWho->updateGuestProfileSeatDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    (string) $identity['guest_profile']['display_name'],
+                );
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for the Guess Who profile.');
+        }
+
+        if ($request->path === '/v1/guess-who/links/claim') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Guess Who invitation claims.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->guessWho->claimLink($token, $identity),
+            ]), $identity);
+        }
+
+        if ($request->path === '/v1/guess-who/rejoin') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Guess Who rejoins.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            $gameId = $body['game_id'] ?? null;
+            if ($gameId !== null
+                && (!is_string($gameId)
+                    || preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $gameId) !== 1)) {
+                throw new ApiException(422, 'validation_failed', 'game_id must be a Guess Who game id.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->guessWho->rejoinSeat($token, $identity, $gameId),
+            ]), $identity);
+        }
+
+        if (preg_match('#^/v1/guess-who/games/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:/(questions|guesses|resign|links))?$#i', $request->path, $matches)) {
+            $identity = $this->resolveChessIdentity($request);
+            $publicId = $matches[1];
+            $action = $matches[2] ?? '';
+
+            if ($action === '') {
+                if ($request->method !== 'GET') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for this Guess Who game.');
+                }
+                $sinceVersion = null;
+                if (isset($request->query['since_version'])) {
+                    $sinceVersion = filter_var($request->query['since_version'], FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 0],
+                    ]);
+                    if ($sinceVersion === false) {
+                        throw new ApiException(422, 'validation_failed', 'since_version must be a nonnegative integer.');
+                    }
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->guessWho->findGame($publicId, $identity, $sinceVersion),
+                ]), $identity);
+            }
+
+            if ($action === 'questions' || $action === 'guesses') {
+                if ($request->method !== 'POST') {
+                    throw new ApiException(405, 'method_not_allowed', sprintf(
+                        'That method is not supported for Guess Who %s.',
+                        $action,
+                    ));
+                }
+                $body = $request->json();
+                $field = $action === 'questions' ? 'question_id' : 'character_id';
+                if (!is_string($body[$field] ?? null) || trim((string) $body[$field]) === '') {
+                    throw new ApiException(422, 'validation_failed', $field . ' must be a non-empty string.');
+                }
+                $expectedVersion = $body['expected_version'] ?? null;
+                if ($expectedVersion !== null && (!is_int($expectedVersion) || $expectedVersion < 0)) {
+                    throw new ApiException(422, 'validation_failed', 'expected_version must be a nonnegative integer.');
+                }
+                $game = $action === 'questions'
+                    ? $this->guessWho->askQuestion($publicId, $body, $identity)
+                    : $this->guessWho->guessCharacter($publicId, $body, $identity);
+                return $this->withChessIdentity(Response::json(['data' => $game]), $identity);
+            }
+
+            if ($action === 'resign') {
+                if ($request->method !== 'POST') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Guess Who resignations.');
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->guessWho->resign($publicId, $identity),
+                ]), $identity);
+            }
+
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Guess Who invitation links.');
+            }
+            $body = $request->json();
+            $type = $body['type'] ?? null;
+            if (!is_string($type) || !in_array(strtolower(trim($type)), ['play', 'spectate'], true)) {
+                throw new ApiException(422, 'validation_failed', 'type must be play or spectate.');
+            }
+            $expiresIn = $body['expires_in_seconds'] ?? null;
+            if ($expiresIn !== null && (!is_int($expiresIn) || $expiresIn < 1 || $expiresIn > 2_592_000)) {
+                throw new ApiException(422, 'validation_failed', 'expires_in_seconds must be between 1 and 2592000.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->guessWho->createLink($publicId, $body, $identity),
+            ], 201), $identity);
         }
 
         return null;

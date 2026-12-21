@@ -288,6 +288,15 @@
           "sha256": "dc9635426c04fb157cf9b7a63a40b87d8bdb1a74aedc8696e296a6aeb861747c"
         }
       ]
+    },
+    {
+      "version": 33,
+      "updates": [
+        {
+          "file": "updates/033_guess_who_games.sql",
+          "sha256": "7c149aedfcf2e565c38583dc4365bbf6fc8bc282c743cef96b7d656b68755c7c"
+        }
+      ]
     }
   ]
 }

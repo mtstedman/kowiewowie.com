@@ -28,10 +28,15 @@ $chain = json_decode(
 );
 $versions = $chain['versions'] ?? [];
 $tail = $versions[count($versions) - 1] ?? [];
-$update = $tail['updates'][0] ?? [];
+$blokusVersions = array_values(array_filter(
+    $versions,
+    static fn (array $version): bool => ($version['version'] ?? null) === 32,
+));
+checkBlokusSchema(1, count($blokusVersions), 'version 32 exists uniquely');
+$blokusVersion = $blokusVersions[0] ?? [];
+$update = $blokusVersion['updates'][0] ?? [];
 
-checkBlokusSchema(32, $tail['version'] ?? null, 'migration chain tail version');
-checkBlokusSchema(1, count($tail['updates'] ?? []), 'version 32 update count');
+checkBlokusSchema(1, count($blokusVersion['updates'] ?? []), 'version 32 update count');
 checkBlokusSchema('updates/032_blokus_games.sql', $update['file'] ?? null, 'version 32 update file');
 
 $migrationPath = $postgres . '/updates/032_blokus_games.sql';
@@ -41,8 +46,10 @@ if ($actualHash !== $expectedHash) {
 }
 checkBlokusSchema($actualHash, $update['sha256'] ?? null, 'version 32 chain checksum');
 
+$currentVersion = $tail['version'] ?? null;
+checkBlokusSchema(true, is_int($currentVersion) && $currentVersion >= 32, 'chain includes version 32 or later');
 $version = trim((string) file_get_contents($postgres . '/VERSION'));
-checkBlokusSchema((string) ($tail['version'] ?? ''), $version, 'VERSION pin matches chain tail');
+checkBlokusSchema((string) $currentVersion, $version, 'VERSION pin matches chain tail');
 
 $sql = (string) file_get_contents($migrationPath);
 foreach (['blokus_games', 'blokus_game_players', 'blokus_game_links', 'blokus_game_moves'] as $table) {
@@ -91,8 +98,8 @@ foreach ([
 
 $schema = (string) file_get_contents($postgres . '/SCHEMA.md');
 $marker = strtok($schema, "\n");
-checkBlokusSchema('<!-- schema-version: 32 -->', $marker, 'SCHEMA.md marker');
-checkBlokusSchema(true, str_contains($schema, '## Current version 32 inventory'), 'SCHEMA.md inventory heading');
+checkBlokusSchema("<!-- schema-version: {$currentVersion} -->", $marker, 'SCHEMA.md marker');
+checkBlokusSchema(true, str_contains($schema, "## Current version {$currentVersion} inventory"), 'SCHEMA.md inventory heading');
 checkBlokusSchema(true, str_contains($schema, '| 32 | `032_blokus_games.sql` |'), 'SCHEMA.md migration history');
 foreach (['blokus_games', 'blokus_game_players', 'blokus_game_links', 'blokus_game_moves'] as $table) {
     checkBlokusSchema(true, str_contains($schema, "`{$table}`"), "SCHEMA.md lists {$table}");

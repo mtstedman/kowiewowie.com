@@ -15,6 +15,7 @@ $publicPages = [
     'htdocs/chess/game.php' => ['requestUri' => '/chess/game.php', 'currentSection' => 'games'],
     'htdocs/checkers/index.php' => ['requestUri' => '/checkers/', 'currentSection' => 'games'],
     'htdocs/checkers/game.php' => ['requestUri' => '/checkers/game.php', 'currentSection' => 'games'],
+    'htdocs/guess-who/game.php' => ['requestUri' => '/guess-who/game.php', 'currentSection' => 'games'],
     'htdocs/blokus/index.php' => ['requestUri' => '/blokus/', 'currentSection' => 'games'],
     'htdocs/blokus/game.php' => ['requestUri' => '/blokus/game.php', 'currentSection' => 'games'],
     'htdocs/crabs/index.php' => ['requestUri' => '/crabs/', 'currentSection' => 'crabs'],
@@ -37,6 +38,7 @@ $focusedHeaderPages = [
     'htdocs/risk/index.php' => ['requestUri' => '/risk/', 'currentSection' => 'games', 'gameAlias' => '/risk/'],
     'htdocs/palworld/index.php' => ['requestUri' => '/palworld/', 'currentSection' => 'games', 'gameAlias' => '/palworld/'],
     'htdocs/stratego/index.php' => ['requestUri' => '/stratego/', 'currentSection' => 'games', 'gameAlias' => '/stratego/'],
+    'htdocs/guess-who/index.php' => ['requestUri' => '/guess-who/', 'currentSection' => 'games', 'gameAlias' => '/guess-who/'],
 ];
 
 $currentSectionRequestUriCases = [
@@ -173,6 +175,11 @@ public_ux_assert(
     'Games shelf must include a Blokus card linking to the implemented lobby.'
 );
 public_ux_assert(is_file($root . '/htdocs/blokus/index.php'), 'Blokus shelf link must target the implemented lobby route.');
+public_ux_assert(
+    (bool) preg_match('/<article class="games-feature-card">(?:(?!<\/article>).)*<h3>Guess Who<\/h3>(?:(?!<\/article>).)*<a class="text-link" href="\/guess-who\/" aria-label="Play Guess Who">/s', $gamesHtml),
+    'Games shelf must include a Guess Who card linking to the implemented lobby.'
+);
+public_ux_assert(is_file($root . '/htdocs/guess-who/index.php'), 'Guess Who shelf link must target the implemented lobby route.');
 
 $blokusLobbyHtml = render_public_page($root, 'htdocs/blokus/index.php', '/blokus/');
 public_ux_assert(
