@@ -172,21 +172,56 @@ foreach ($publicPages as $scriptPath => $routeExpectation) {
 }
 
 $gamesHtml = render_public_page($root, 'htdocs/games/index.php', '/games/');
-public_ux_assert(
-    (bool) preg_match('/<article class="games-feature-card">(?:(?!<\/article>).)*<h3>Blokus<\/h3>(?:(?!<\/article>).)*<a class="text-link" href="\/blokus\/" aria-label="Play Blokus">/s', $gamesHtml),
-    'Games shelf must include a Blokus card linking to the implemented lobby.'
-);
+$curatedStart = strpos($gamesHtml, '<section class="foundation games-room-library"');
+$guidesStart = strpos($gamesHtml, '<section class="foundation games-guide-room"');
+$curatedHtml = $curatedStart !== false && $guidesStart !== false && $guidesStart > $curatedStart
+    ? substr($gamesHtml, $curatedStart, $guidesStart - $curatedStart)
+    : '';
+public_ux_assert($curatedHtml !== '', 'Games landing must render the curated room before its separate guide area.');
+
+foreach ([
+    'id="arcade-shelf-title">Enter the arcade.</h3>',
+    'id="playable-shelf-title">Playable tables.</h3>',
+    'id="tools-shelf-title">Planners and tools.</h3>',
+] as $shelfHeading) {
+    public_ux_assert(strpos($curatedHtml, $shelfHeading) !== false, 'Games landing is missing grouped shelf heading: ' . $shelfHeading);
+}
+
+$curatedDestinations = [
+    '/games/arcade/' => 'arcade',
+    '/chess/' => 'Chess',
+    '/trivia/' => 'Murder Trivia Party',
+    '/risk/' => 'Risk',
+    '/stratego/' => 'Stratego',
+    '/checkers/' => 'Checkers',
+    '/guess-who/' => 'Guess Who',
+    '/blokus/' => 'Blokus',
+    '/clue/' => 'Clue',
+    '/palworld/' => 'Palworld',
+    '/path-of-exile-2/' => 'Path of Exile 2',
+    '/decks/' => 'Decks',
+];
+foreach ($curatedDestinations as $href => $label) {
+    public_ux_assert(
+        substr_count($curatedHtml, 'href="' . $href . '"') === 1,
+        'Games curated room must include exactly one ' . $label . ' destination.'
+    );
+}
+public_ux_assert(substr_count($curatedHtml, '<article class="game-box') === 12, 'Games curated room must present all 12 destinations as game boxes.');
 public_ux_assert(is_file($root . '/htdocs/blokus/index.php'), 'Blokus shelf link must target the implemented lobby route.');
-public_ux_assert(
-    (bool) preg_match('/<article class="games-feature-card">(?:(?!<\/article>).)*<h3>Guess Who<\/h3>(?:(?!<\/article>).)*<a class="text-link" href="\/guess-who\/" aria-label="Play Guess Who">/s', $gamesHtml),
-    'Games shelf must include a Guess Who card linking to the implemented lobby.'
-);
 public_ux_assert(is_file($root . '/htdocs/guess-who/index.php'), 'Guess Who shelf link must target the implemented lobby route.');
-public_ux_assert(
-    (bool) preg_match('/<article class="games-feature-card">(?:(?!<\/article>).)*<h3>Clue<\/h3>(?:(?!<\/article>).)*<a class="text-link" href="\/clue\/" aria-label="Play Clue">/s', $gamesHtml),
-    'Games shelf must include a Clue card linking to the implemented lobby.'
-);
 public_ux_assert(is_file($root . '/htdocs/clue/index.php'), 'Clue shelf link must target the implemented lobby route.');
+
+public_ux_assert(
+    strpos($gamesHtml, '<h2 id="games-notes-title">Fetched game guides.</h2>') !== false
+        && strpos($gamesHtml, 'id="games-list-status" class="public-visually-hidden" role="status" aria-live="polite" aria-atomic="true"') !== false
+        && strpos($gamesHtml, 'id="games-list" class="content-results" role="region" aria-labelledby="games-notes-title" aria-describedby="games-list-status"') !== false,
+    'Games guide area must remain separately labelled and described by its live loading status.'
+);
+public_ux_assert(
+    strpos($gamesHtml, '<script src="/assets/js/games-index.js?v=') !== false,
+    'Games landing must keep the guide loader in an external script.'
+);
 
 $clueLobbyHtml = render_public_page($root, 'htdocs/clue/index.php', '/clue/');
 public_ux_assert(
@@ -1271,6 +1306,22 @@ public_ux_assert(
 
 $css = file_get_contents($root . '/htdocs/assets/styles.css');
 public_ux_assert(is_string($css), 'Unable to read public CSS.');
+public_ux_assert(
+    strpos($css, 'url("/assets/img/games/game-room-shelf.png")') !== false
+        && (bool) preg_match('/\.games-landing \.games-room-hero::before\s*\{[^}]*background-color\s*:[^;]+;[^}]*background-image\s*:[^}]*linear-gradient/s', $css),
+    'Games landing artwork must use the optional shelf URL over a complete color and gradient fallback.'
+);
+public_ux_assert(
+    strpos($css, '@media (min-width: 700px)') !== false
+        && strpos($css, 'grid-template-columns: repeat(2, minmax(0, 1fr));') !== false
+        && strpos($css, '@media (min-width: 1100px)') !== false
+        && strpos($css, 'grid-template-columns: repeat(3, minmax(0, 1fr));') !== false,
+    'Games shelf must provide explicit one-, two-, and three-column responsive layouts.'
+);
+public_ux_assert(
+    (bool) preg_match('/\.games-landing \.page-shell\s*\{[^}]*width:\s*min\(1200px, calc\(100% - 32px\)\)/s', $css),
+    'Games landing must keep at least 16px side gutters and a 1200px maximum content width.'
+);
 public_ux_assert((bool) preg_match('/--step-3\s*:\s*clamp\([^;]*,\s*([0-9.]+)rem\s*\)/', $css, $stepMatches), 'Missing --step-3 clamp token.');
 public_ux_assert((float) $stepMatches[1] <= 2.25, '--step-3 maximum must stay at or below 2.25rem.');
 public_ux_assert((bool) preg_match('/h2\s*\{[^}]*font-size:\s*var\(--step-3\)/s', $css), 'h2 must keep the shared compact step-3 size.');

@@ -16,6 +16,11 @@
       "files": ["tests/chess-repository-query-count.php"],
       "runtime": "php",
       "script": "tests/chess-repository-query-count.php"
+    },
+    {
+      "files": ["tests/public-ux-accessibility.php"],
+      "runtime": "php",
+      "script": "tests/public-ux-accessibility.php"
     }
   ]
 }

@@ -891,33 +891,6 @@ h3 {
     box-shadow: inset 0 1px 0 var(--surface-sheen-soft);
 }
 
-.games-hub {
-    gap: clamp(1.25rem, 3vw, 2rem);
-}
-
-.games-curated {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-}
-
-.games-feature-card {
-    display: grid;
-    align-content: start;
-    gap: 0.6rem;
-}
-
-.games-feature-card h3 {
-    margin: 0.35rem 0 0;
-}
-
-.games-feature-card .text-link {
-    align-self: end;
-    margin-top: auto;
-}
-
-.games-content-heading {
-    margin-top: clamp(0.5rem, 2vw, 1rem);
-}
-
 .recipe-card {
     display: grid;
     align-content: start;
@@ -1851,4 +1824,299 @@ footer {
     justify-content: center;
     min-height: 6.25rem;
     text-align: center;
+}
+
+/* Games landing: a self-contained game-room library. */
+.games-landing .page-shell {
+    width: min(1200px, calc(100% - 32px));
+}
+
+.games-landing .games-room-page {
+    width: 100%;
+    max-width: 1200px;
+    margin-inline: auto;
+}
+
+.games-landing .games-room-hero {
+    position: relative;
+    isolation: isolate;
+    min-height: clamp(18rem, 38vw, 27rem);
+    padding: clamp(1.5rem, 5vw, 4rem);
+    overflow: hidden;
+    border: 1px solid rgba(249, 248, 113, 0.28);
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, rgba(13, 22, 42, 0.98), rgba(26, 12, 38, 0.94));
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(249, 248, 113, 0.25);
+}
+
+.games-landing .games-room-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: #10182a;
+    background-image:
+        linear-gradient(90deg, rgba(5, 8, 18, 0.98) 0%, rgba(5, 8, 18, 0.82) 48%, rgba(5, 8, 18, 0.28) 100%),
+        radial-gradient(circle at 76% 24%, rgba(255, 43, 214, 0.3), transparent 32rem),
+        url("/assets/img/games/game-room-shelf.png");
+    background-position: center, center, right center;
+    background-repeat: no-repeat;
+    background-size: cover, cover, min(54rem, 82vw) auto;
+}
+
+.games-landing .games-room-hero > * {
+    position: relative;
+    z-index: 1;
+    max-width: 68ch;
+}
+
+.games-landing .games-room-hero h1 {
+    max-width: 16ch;
+}
+
+.games-landing .games-room-library,
+.games-landing .games-guide-room {
+    display: grid;
+    gap: clamp(1.25rem, 3vw, 2rem);
+    overflow: visible;
+}
+
+.games-landing .games-room-heading p,
+.games-landing .games-guide-heading p {
+    color: var(--ink-soft);
+}
+
+.games-landing .games-shelves {
+    display: grid;
+    gap: clamp(1.5rem, 4vw, 3rem);
+    min-width: 0;
+}
+
+.games-landing .game-shelf {
+    position: relative;
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 1.5rem) clamp(0.75rem, 2vw, 1.25rem) 1rem;
+    border: 1px solid rgba(139, 96, 61, 0.72);
+    border-radius: var(--radius-sm) var(--radius-sm) 3px 3px;
+    background-color: #17111c;
+    background-image:
+        linear-gradient(180deg, rgba(249, 248, 113, 0.08), transparent 22%),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 46px),
+        linear-gradient(180deg, #23182a 0%, #15101d 100%);
+    box-shadow: inset 0 1px 0 rgba(249, 248, 113, 0.18), 0 22px 36px -30px rgba(0, 0, 0, 0.95);
+}
+
+.games-landing .game-shelf--arcade {
+    border-color: rgba(0, 245, 255, 0.5);
+    background-color: #091827;
+    background-image:
+        linear-gradient(135deg, rgba(0, 245, 255, 0.13), transparent 45%),
+        linear-gradient(180deg, #10263a 0%, #0b1425 100%);
+}
+
+.games-landing .game-shelf-heading {
+    display: grid;
+    gap: 0.3rem;
+    max-width: 70ch;
+}
+
+.games-landing .game-shelf-heading :is(p, h3) {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.games-landing .game-shelf-heading > p:last-child {
+    color: var(--ink-soft);
+}
+
+.games-landing .game-shelf-kicker,
+.games-landing .game-box-label {
+    color: var(--accent-warm);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.games-landing .game-shelf-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: clamp(0.85rem, 2vw, 1.2rem);
+    row-gap: clamp(1.65rem, 3vw, 2rem);
+    align-items: stretch;
+    min-width: 0;
+}
+
+.games-landing .game-box {
+    --box-accent: #00f5ff;
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    min-width: 0;
+    min-height: 15rem;
+    padding: 1.15rem 1rem 1rem 1.25rem;
+    overflow: visible;
+    border: 1px solid color-mix(in srgb, var(--box-accent) 66%, #ffffff 10%);
+    border-left: 0.55rem solid var(--box-accent);
+    border-radius: 5px 12px 12px 5px;
+    background-color: #10182a;
+    background-image:
+        linear-gradient(145deg, color-mix(in srgb, var(--box-accent) 26%, transparent), transparent 48%),
+        linear-gradient(180deg, rgba(17, 27, 48, 0.98), rgba(8, 12, 24, 0.98));
+    box-shadow: 0 14px 24px -14px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform var(--motion-medium), border-color var(--motion-medium), box-shadow var(--motion-medium);
+}
+
+.games-landing .game-box:nth-child(4n + 2) {
+    --box-accent: #ff2bd6;
+}
+
+.games-landing .game-box:nth-child(4n + 3) {
+    --box-accent: #f9f871;
+}
+
+.games-landing .game-box:nth-child(4n + 4) {
+    --box-accent: #7c5cff;
+}
+
+.games-landing .game-box--arcade {
+    --box-accent: #f9f871;
+    min-height: 12rem;
+    background-color: #15112b;
+    background-image:
+        radial-gradient(circle at 88% 18%, rgba(0, 245, 255, 0.28), transparent 12rem),
+        linear-gradient(135deg, rgba(255, 43, 214, 0.28), transparent 52%),
+        linear-gradient(180deg, #171735, #0a1020);
+}
+
+.games-landing .game-box::before {
+    content: "";
+    position: absolute;
+    right: -0.4rem;
+    bottom: -0.65rem;
+    left: -0.4rem;
+    height: 0.65rem;
+    border: 1px solid #9b6844;
+    border-radius: 2px 2px 7px 7px;
+    pointer-events: none;
+    background: linear-gradient(180deg, #c38a57 0%, #74452f 48%, #3d241c 100%);
+    box-shadow: 0 8px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 235, 190, 0.34);
+}
+
+.games-landing .game-box::after {
+    content: "";
+    position: absolute;
+    inset: 0.4rem 0.4rem auto auto;
+    width: 2.5rem;
+    height: 0.35rem;
+    border-radius: 999px;
+    pointer-events: none;
+    background: var(--box-accent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--box-accent) 72%, transparent);
+    opacity: 0.78;
+}
+
+.games-landing .game-box:hover,
+.games-landing .game-box:focus-within {
+    border-color: var(--box-accent);
+    transform: translateY(-4px) rotate(-0.35deg);
+    box-shadow: 0 20px 32px -15px rgba(0, 0, 0, 0.92), 0 0 20px color-mix(in srgb, var(--box-accent) 24%, transparent);
+}
+
+.games-landing .game-box :is(h4, p) {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.games-landing .game-box h4 {
+    color: var(--ink);
+    font-size: var(--step-1);
+    line-height: 1.2;
+}
+
+.games-landing .game-box p {
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+}
+
+.games-landing .game-box .text-link {
+    align-self: end;
+    margin-top: auto;
+    color: var(--box-accent);
+}
+
+.games-landing #arcade-shelf,
+.games-landing #game-guides {
+    scroll-margin-top: 8rem;
+}
+
+.games-landing .games-guide-room {
+    background-color: #0a1020;
+    background-image:
+        linear-gradient(135deg, rgba(124, 92, 255, 0.13), transparent 48%),
+        linear-gradient(180deg, rgba(10, 20, 36, 0.96), rgba(6, 11, 22, 0.94));
+}
+
+.games-landing .games-guide-room .content-results,
+.games-landing .games-guide-room .feature-grid {
+    min-width: 0;
+}
+
+.games-landing .games-guide-room .feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.games-landing .games-guide-room .feature-grid > article {
+    min-width: 0;
+    background:
+        linear-gradient(135deg, rgba(124, 92, 255, 0.18), transparent 42%),
+        linear-gradient(180deg, rgba(12, 20, 38, 0.98), rgba(7, 12, 24, 0.98));
+}
+
+.games-landing .games-guide-room :is(.content-summary, .content-state, .feature-grid > article) {
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 700px) {
+    .games-landing .game-shelf-grid,
+    .games-landing .games-guide-room .feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .games-landing .game-shelf-grid--single {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (min-width: 1100px) {
+    .games-landing .game-shelf-grid,
+    .games-landing .games-guide-room .feature-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .games-landing .game-shelf-grid--single {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .games-landing .games-room-hero {
+        min-height: 0;
+        padding: 1.35rem 1rem;
+    }
+
+    .games-landing .game-shelf {
+        padding-inline: 0.65rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .games-landing .game-box:hover,
+    .games-landing .game-box:focus-within {
+        transform: none;
+    }
 }
