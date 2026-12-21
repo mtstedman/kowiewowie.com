@@ -17,6 +17,7 @@ use Wowie\Api\Checkers\CheckersRepository;
 use Wowie\Api\Clue\ClueRepository;
 use Wowie\Api\Clue\Mansion;
 use Wowie\Api\GuessWho\GuessWhoRepository;
+use Wowie\Api\Hearthmere\HearthmereRepository;
 use Wowie\Api\Blokus\BlokusRepository;
 use Wowie\Api\Collectibles\CollectibleCollectionRepository;
 use Wowie\Api\Collectibles\CollectiblesRepository;
@@ -46,6 +47,7 @@ final class Application
     private readonly BackgammonRepository $backgammon;
     private readonly CheckersRepository $checkers;
     private readonly ClueRepository $clue;
+    private readonly HearthmereRepository $hearthmere;
     private readonly GuessWhoRepository $guessWho;
     private readonly BlokusRepository $blokus;
     private readonly ChessIdentityService $chessGuests;
@@ -79,6 +81,7 @@ final class Application
         $this->backgammon = new BackgammonRepository($pdo);
         $this->checkers = new CheckersRepository($pdo);
         $this->clue = new ClueRepository($pdo);
+        $this->hearthmere = new HearthmereRepository($pdo);
         $this->guessWho = new GuessWhoRepository($pdo);
         $this->blokus = new BlokusRepository($pdo);
         $this->chessGuests = new ChessIdentityService($pdo);
@@ -146,7 +149,7 @@ final class Application
                     'refresh' => '/v1/auth/refresh',
                     'oauth' => ['/v1/auth/oauth/google/start', '/v1/auth/oauth/github/start'],
                 ],
-                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/backgammon/games', '/v1/blokus/games', '/v1/checkers/games', '/v1/clue/games', '/v1/guess-who/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
+                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/backgammon/games', '/v1/blokus/games', '/v1/checkers/games', '/v1/clue/games', '/v1/hearthmere/games', '/v1/guess-who/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
             ]);
         }
 
@@ -307,6 +310,11 @@ final class Application
         $clueResponse = $this->dispatchClue($request);
         if ($clueResponse !== null) {
             return $clueResponse;
+        }
+
+        $hearthmereResponse = $this->dispatchHearthmere($request);
+        if ($hearthmereResponse !== null) {
+            return $hearthmereResponse;
         }
 
         $guessWhoResponse = $this->dispatchGuessWho($request);
@@ -1174,6 +1182,145 @@ final class Application
             }
             return $this->withChessIdentity(Response::json([
                 'data' => $this->clue->createLink($publicId, $body, $identity),
+            ], 201), $identity);
+        }
+
+        return null;
+    }
+
+    private function dispatchHearthmere(Request $request): ?Response
+    {
+        if ($request->path === '/v1/hearthmere/profile') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => ['display_name' => (string) $identity['guest_profile']['display_name']],
+                ]), $identity);
+            }
+            if ($request->method === 'PATCH') {
+                $body = $request->json();
+                $displayName = $body['display_name'] ?? null;
+                if (!is_string($displayName)) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $displayName = trim($displayName);
+                if ($displayName === '' || mb_strlen($displayName) > 40) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $identity['guest_profile'] = $this->chessGuests->updateDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    $displayName,
+                );
+                $this->hearthmere->updateGuestProfileSeatDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    (string) $identity['guest_profile']['display_name'],
+                );
+                return $this->withChessIdentity(Response::json([
+                    'data' => ['display_name' => (string) $identity['guest_profile']['display_name']],
+                ]), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for the Hearthmere profile.');
+        }
+
+        if ($request->path === '/v1/hearthmere/games') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->hearthmere->listGamesForIdentity($identity),
+                ]), $identity);
+            }
+            if ($request->method === 'POST') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->hearthmere->createGame($request->json(), $identity),
+                ], 201), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Hearthmere games.');
+        }
+
+        if ($request->path === '/v1/hearthmere/links/claim') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Hearthmere invitation claims.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->hearthmere->claimLink($token, $identity),
+            ]), $identity);
+        }
+
+        if ($request->path === '/v1/hearthmere/rejoin') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Hearthmere recovery.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            $gameId = $body['game_id'] ?? null;
+            if ($gameId !== null
+                && (!is_string($gameId)
+                    || preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $gameId) !== 1)) {
+                throw new ApiException(422, 'validation_failed', 'game_id must be a Hearthmere game id.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->hearthmere->rejoinSeat($token, $identity, $gameId),
+            ]), $identity);
+        }
+
+        if (preg_match('#^/v1/hearthmere/games/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:/(actions|links))?$#i', $request->path, $matches)) {
+            $identity = $this->resolveChessIdentity($request);
+            $publicId = $matches[1];
+            $resource = $matches[2] ?? '';
+            if ($resource === '') {
+                if ($request->method !== 'GET') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for this Hearthmere game.');
+                }
+                $sinceVersion = null;
+                if (isset($request->query['since_version'])) {
+                    $sinceVersion = filter_var($request->query['since_version'], FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 0],
+                    ]);
+                    if ($sinceVersion === false) {
+                        throw new ApiException(422, 'validation_failed', 'since_version must be a nonnegative integer.');
+                    }
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->hearthmere->findGame($publicId, $identity, $sinceVersion),
+                ]), $identity);
+            }
+
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', $resource === 'actions'
+                    ? 'That method is not supported for Hearthmere actions.'
+                    : 'That method is not supported for Hearthmere invitation links.');
+            }
+            $body = $request->json();
+            if ($resource === 'actions') {
+                $type = $body['type'] ?? null;
+                $expectedVersion = $body['expected_version'] ?? null;
+                if (!is_string($type) || trim($type) === '') {
+                    throw new ApiException(422, 'validation_failed', 'type must name a Hearthmere action.');
+                }
+                if (!is_int($expectedVersion) || $expectedVersion < 0) {
+                    throw new ApiException(422, 'validation_failed', 'expected_version must be a nonnegative integer.');
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->hearthmere->submitAction($publicId, $body, $identity),
+                ]), $identity);
+            }
+
+            $expiresIn = $body['expires_in_seconds'] ?? null;
+            if ($expiresIn !== null && (!is_int($expiresIn) || $expiresIn < 1 || $expiresIn > 2_592_000)) {
+                throw new ApiException(422, 'validation_failed', 'expires_in_seconds must be between 1 and 2592000.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->hearthmere->createLink($publicId, $body, $identity),
             ], 201), $identity);
         }
 

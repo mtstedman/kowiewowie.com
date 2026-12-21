@@ -20,6 +20,8 @@ $publicPages = [
     'htdocs/blokus/game.php' => ['requestUri' => '/blokus/game.php', 'currentSection' => 'games'],
     'htdocs/clue/index.php' => ['requestUri' => '/clue/', 'currentSection' => 'games'],
     'htdocs/clue/game.php' => ['requestUri' => '/clue/game.php?game=00000000-0000-4000-8000-000000000000', 'currentSection' => 'games'],
+    'htdocs/hearthmere/index.php' => ['requestUri' => '/hearthmere/', 'currentSection' => 'games'],
+    'htdocs/hearthmere/game.php' => ['requestUri' => '/hearthmere/game.php?game=00000000-0000-4000-8000-000000000000', 'currentSection' => 'games'],
     'htdocs/backgammon/index.php' => ['requestUri' => '/backgammon/', 'currentSection' => 'games'],
     'htdocs/backgammon/game.php' => ['requestUri' => '/backgammon/game.php?id=00000000-0000-4000-8000-000000000000', 'currentSection' => 'games'],
     'htdocs/crabs/index.php' => ['requestUri' => '/crabs/', 'currentSection' => 'crabs'],
@@ -199,6 +201,7 @@ $curatedDestinations = [
     '/guess-who/' => 'Guess Who',
     '/blokus/' => 'Blokus',
     '/clue/' => 'Clue',
+    '/hearthmere/' => 'Hearthmere',
     '/backgammon/' => 'Backgammon',
     '/palworld/' => 'Palworld',
     '/path-of-exile-2/' => 'Path of Exile 2',
@@ -210,10 +213,15 @@ foreach ($curatedDestinations as $href => $label) {
         'Games curated room must include exactly one ' . $label . ' destination.'
     );
 }
-public_ux_assert(substr_count($curatedHtml, '<article class="game-box') === 13, 'Games curated room must present all 13 destinations as game boxes.');
+public_ux_assert(substr_count($curatedHtml, '<article class="game-box') === 14, 'Games curated room must present all 14 destinations as game boxes.');
 public_ux_assert(is_file($root . '/htdocs/blokus/index.php'), 'Blokus shelf link must target the implemented lobby route.');
 public_ux_assert(is_file($root . '/htdocs/guess-who/index.php'), 'Guess Who shelf link must target the implemented lobby route.');
 public_ux_assert(is_file($root . '/htdocs/clue/index.php'), 'Clue shelf link must target the implemented lobby route.');
+public_ux_assert(
+    (bool) preg_match('/<article class="game-box">(?:(?!<\/article>).)*<span class="game-box-label">Island trading<\/span>(?:(?!<\/article>).)*<h4>Hearthmere<\/h4>(?:(?!<\/article>).)*<a class="text-link" href="\/hearthmere\/" aria-label="Play Hearthmere">/s', $curatedHtml),
+    'Games shelf must include the Hearthmere card linking to the implemented lobby.'
+);
+public_ux_assert(is_file($root . '/htdocs/hearthmere/index.php'), 'Hearthmere shelf link must target the implemented lobby route.');
 public_ux_assert(
     (bool) preg_match('/<article class="game-box">(?:(?!<\/article>).)*<h4>Backgammon<\/h4>(?:(?!<\/article>).)*<a class="text-link" href="\/backgammon\/" aria-label="Play Backgammon">/s', $curatedHtml),
     'Games shelf must include a Backgammon card linking to the implemented lobby.'
@@ -306,6 +314,90 @@ public_ux_assert(is_string($clueApiScript), 'Unable to read Clue API client scri
 public_ux_assert(
     strpos($clueApiScript, 'export const gameHref = (id) => `/clue/game.php?game=${encodeURIComponent(id)}`;') !== false,
     'Clue lobby navigation must build canonical game links from created and joined cases.'
+);
+
+$hearthmereLobbyHtml = render_public_page($root, 'htdocs/hearthmere/index.php', '/hearthmere/');
+public_ux_assert(
+    strpos($hearthmereLobbyHtml, '<main class="hearthmere-page" data-hearthmere-lobby>') !== false
+        && strpos($hearthmereLobbyHtml, '<section class="hearthmere-hero" aria-labelledby="hearthmere-title">') !== false
+        && strpos($hearthmereLobbyHtml, '<section class="hearthmere-layout" aria-label="Hearthmere lobby">') !== false,
+    'Hearthmere lobby must expose its main, labelled hero, and lobby landmarks.'
+);
+foreach ([
+    'id="hearthmere-create-form"',
+    'for="hearthmere-max-players"',
+    'id="hearthmere-max-players" name="max_players"',
+    'id="hearthmere-profile-form"',
+    'for="hearthmere-display-name"',
+    'id="hearthmere-display-name" name="display_name" type="text"',
+    'id="hearthmere-invite-form"',
+    'for="hearthmere-invite-value"',
+    'id="hearthmere-recovery-form"',
+    'for="hearthmere-recovery-value"',
+] as $hearthmereLobbyControl) {
+    public_ux_assert(strpos($hearthmereLobbyHtml, $hearthmereLobbyControl) !== false, 'Hearthmere lobby is missing accessible control markup: ' . $hearthmereLobbyControl);
+}
+public_ux_assert(
+    strpos($hearthmereLobbyHtml, 'id="hearthmere-lobby-alert" role="alert" hidden') !== false
+        && substr_count($hearthmereLobbyHtml, 'role="status" aria-live="polite"') >= 4
+        && strpos($hearthmereLobbyHtml, 'id="hearthmere-games-list" aria-live="polite" aria-busy="true"') !== false,
+    'Hearthmere lobby must expose live error, status, and saved-game feedback.'
+);
+
+$hearthmereGameHtml = render_public_page($root, 'htdocs/hearthmere/game.php', '/hearthmere/game.php?game=00000000-0000-4000-8000-000000000000');
+public_ux_assert(
+    strpos($hearthmereGameHtml, '<main class="hearthmere-page hearthmere-game-page" data-hearthmere-game data-phase="loading">') !== false
+        && strpos($hearthmereGameHtml, '<section class="hearthmere-game-layout" aria-label="Hearthmere board and game details">') !== false
+        && strpos($hearthmereGameHtml, '<aside class="hearthmere-game-sidebar" aria-label="Hearthmere game details">') !== false,
+    'Hearthmere game must expose its main, board, and game-detail landmarks.'
+);
+foreach ([
+    'hearthmere-board',
+    'hearthmere-game-summary',
+    'hearthmere-game-error',
+    'hearthmere-turn-status',
+    'hearthmere-viewer-status',
+    'hearthmere-dice',
+    'hearthmere-seat-list',
+    'hearthmere-action-panel',
+    'hearthmere-action-message',
+    'hearthmere-hand',
+    'hearthmere-log',
+    'hearthmere-game-invite',
+    'hearthmere-game-spectate',
+    'hearthmere-game-recovery',
+    'hearthmere-announcer',
+] as $hearthmereGameId) {
+    public_ux_assert(strpos($hearthmereGameHtml, 'id="' . $hearthmereGameId . '"') !== false, 'Hearthmere game is missing required DOM ID: ' . $hearthmereGameId);
+}
+public_ux_assert(
+    strpos($hearthmereGameHtml, 'id="hearthmere-board" role="group" aria-label="Hearthmere island board" aria-describedby="hearthmere-board-help"') !== false
+        && strpos($hearthmereGameHtml, 'id="hearthmere-action-panel" aria-labelledby="hearthmere-actions-title"') !== false
+        && strpos($hearthmereGameHtml, 'for="hearthmere-target-select"') !== false
+        && strpos($hearthmereGameHtml, 'for="hearthmere-game-invite"') !== false
+        && strpos($hearthmereGameHtml, 'for="hearthmere-game-spectate"') !== false
+        && strpos($hearthmereGameHtml, 'for="hearthmere-game-recovery"') !== false,
+    'Hearthmere game must label the island, action panel, target control, and private links.'
+);
+public_ux_assert(
+    strpos($hearthmereGameHtml, 'id="hearthmere-game-error" role="alert" hidden') !== false
+        && strpos($hearthmereGameHtml, 'id="hearthmere-action-message" role="status" aria-live="polite"') !== false
+        && strpos($hearthmereGameHtml, 'id="hearthmere-log" aria-live="polite"') !== false
+        && strpos($hearthmereGameHtml, 'id="hearthmere-announcer" role="status" aria-live="assertive"') !== false,
+    'Hearthmere game must expose alert, action, log, and assertive announcement feedback.'
+);
+
+$hearthmereApiScript = file_get_contents($root . '/htdocs/assets/js/hearthmere-api.js');
+$hearthmereLobbyScript = file_get_contents($root . '/htdocs/assets/js/hearthmere-index.js');
+public_ux_assert(is_string($hearthmereApiScript), 'Unable to read Hearthmere API client script.');
+public_ux_assert(is_string($hearthmereLobbyScript), 'Unable to read Hearthmere lobby script.');
+public_ux_assert(
+    strpos($hearthmereApiScript, "url.pathname !== '/hearthmere/game.php'") !== false
+        && strpos($hearthmereApiScript, "url.searchParams.get('game')") !== false
+        && strpos($hearthmereApiScript, "url.searchParams.get('invite')") !== false
+        && strpos($hearthmereApiScript, "url.searchParams.get('rejoin')") !== false
+        && strpos($hearthmereLobbyScript, 'const gameUrl = (id) => `/hearthmere/game.php?game=${encodeURIComponent(id)}`;') !== false,
+    'Hearthmere lobby, page modules, and API client must share canonical game and link formats.'
 );
 
 $blokusLobbyHtml = render_public_page($root, 'htdocs/blokus/index.php', '/blokus/');

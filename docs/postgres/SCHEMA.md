@@ -1,9 +1,9 @@
-<!-- schema-version: 35 -->
+<!-- schema-version: 36 -->
 
 # PostgreSQL schema
 
 The wowiekowie.com database schema is pinned by [`VERSION`](VERSION). The
-current release pin is **version 35**. `migration-chain.json` is the ordered,
+current release pin is **version 36**. `migration-chain.json` is the ordered,
 machine-readable history, and every executable SQL update lives in `updates/`.
 
 The version pin describes the schema required by the same application release.
@@ -52,13 +52,14 @@ per-file execution ledger.
 | 33 | `033_guess_who_games.sql` | Online Guess Who games, red and blue seats, reusable play and spectate links, rejoin tokens, and state-based turn history |
 | 34 | `034_clue_games.sql` | Online Clue games for three to six numbered seats, suspect assignments, private state, recovery tokens, and reusable links |
 | 35 | `035_backgammon_games.sql` | Online Backgammon games, white and black seats, reusable play links, recovery tokens, and ordered turn history |
+| 36 | `036_hearthmere_games.sql` | Online Hearthmere games for two to four numbered seats, host ownership, recovery tokens, and expiring play links |
 
 The two historical filenames beginning with `002` are intentionally preserved:
 their full basenames are already stored in production's migration ledger. The
 ledger keys on full basenames, so the two `013` and two `024` files are also
 distinct updates.
 
-## Current version 35 inventory
+## Current version 36 inventory
 
 - Authentication: `users`, `oauth_accounts`, `oauth_authorization_requests`,
   and `refresh_tokens`
@@ -76,6 +77,8 @@ distinct updates.
   `checkers_game_moves`
 - Backgammon: `backgammon_games`, `backgammon_game_players`,
   `backgammon_game_links`, and `backgammon_game_turns`
+- Hearthmere: `hearthmere_games`, `hearthmere_game_players`, and
+  `hearthmere_game_links`
 - Clue: `clue_games`, `clue_game_players`, and `clue_game_links`
 - Guess Who: `guess_who_games`, `guess_who_game_players`, and
   `guess_who_game_links`
@@ -441,6 +444,22 @@ guest identities, display-name snapshots, and nullable recovery-token hashes.
 `backgammon_game_links` stores unique hashed play tokens, optional seat colors,
 claim details, and expiry timestamps. `backgammon_game_turns` stores the ordered
 per-game `last_turn` JSON objects, moving color, and play timestamp.
+
+## Hearthmere game storage
+
+The Hearthmere tables store durable online two-to-four-player games separately
+from the static `games` content catalog. `hearthmere_games` has a public UUID, a
+lifecycle status of `waiting`, `active`, `finished`, or `abandoned`, a player
+limit, nullable serialized `state`, optimistic `state_version`, a host player,
+and lifecycle timestamps. The deferred composite host foreign key requires the
+host to be a seat in the same game.
+
+`hearthmere_game_players` assigns unique seats numbered 0 through 3. Seats retain
+display-name snapshots and nullable rejoin-token hashes, can reference at most
+one registered user or shared guest profile, and keep historical data when that
+identity is deleted. User and guest identities are unique within a game.
+`hearthmere_game_links` stores unique hashed invite tokens with optional expiry
+timestamps.
 
 ## Blokus game storage
 

@@ -315,6 +315,15 @@
           "sha256": "94bbb91358d938ab7f1693d00aa8d4682e6995fa3bf1ee8a6d5270ab85666715"
         }
       ]
+    },
+    {
+      "version": 36,
+      "updates": [
+        {
+          "file": "updates/036_hearthmere_games.sql",
+          "sha256": "91aa79d39ec49144076710b052d3c2e9d0215ef1ba3459b9eedbed23892fc77f"
+        }
+      ]
     }
   ]
 }

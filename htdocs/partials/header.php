@@ -25,6 +25,7 @@ $publicSectionAliases = [
     'guess-who' => 'games',
     'blokus' => 'games',
     'clue' => 'games',
+    'hearthmere' => 'games',
     'backgammon' => 'games',
 ];
 
@@ -38,6 +39,7 @@ $gameSubNavItems = [
     'guess-who' => ['href' => '/guess-who/', 'label' => 'Guess Who'],
     'blokus' => ['href' => '/blokus/', 'label' => 'Blokus'],
     'clue' => ['href' => '/clue/', 'label' => 'Clue'],
+    'hearthmere' => ['href' => '/hearthmere/', 'label' => 'Hearthmere'],
     'backgammon' => ['href' => '/backgammon/', 'label' => 'Backgammon'],
     'palworld' => ['href' => '/palworld/', 'label' => 'Palworld'],
     'decks' => ['href' => '/decks/', 'label' => 'Magic Decks'],

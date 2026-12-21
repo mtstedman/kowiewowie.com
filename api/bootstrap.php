@@ -20,6 +20,7 @@ spl_autoload_register(static function (string $class): void {
         'Wowie\\Api\\Wedding\\' => __DIR__ . '/../includes/wedding/classes/',
         'Wowie\\Api\\Clue\\' => __DIR__ . '/../includes/clue/classes/',
         'Wowie\\Api\\Backgammon\\' => __DIR__ . '/../includes/backgammon/classes/',
+        'Wowie\\Api\\Hearthmere\\' => __DIR__ . '/../includes/hearthmere/classes/',
         'Wowie\\Api\\' => __DIR__ . '/../includes/api/classes/',
     ];
 

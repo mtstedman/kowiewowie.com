@@ -110,6 +110,13 @@ $metaDescription = 'Playable games, game-night tools, planners, and fetched stra
                             </article>
 
                             <article class="game-box">
+                                <span class="game-box-label">Island trading</span>
+                                <h4>Hearthmere</h4>
+                                <p>Settle and trade across an original hex-island game for two to four players.</p>
+                                <a class="text-link" href="/hearthmere/" aria-label="Play Hearthmere">Play Hearthmere <span aria-hidden="true">-&gt;</span></a>
+                            </article>
+
+                            <article class="game-box">
                                 <span class="game-box-label">Classic race</span>
                                 <h4>Backgammon</h4>
                                 <p>Invite an opponent, race your checkers home, and block their path around the board.</p>

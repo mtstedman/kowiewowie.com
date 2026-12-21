@@ -1,0 +1,96 @@
+.hearthmere-game-page { max-width: 92rem; }
+.hearthmere-game-page [hidden] { display: none !important; }
+.hearthmere-game-page .hearthmere-text-link { color: inherit; }
+.hearthmere-game-page .hearthmere-game-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(18rem, .75fr); gap: clamp(1rem, 2.5vw, 1.5rem); align-items: start; min-width: 0; }
+.hearthmere-game-page .hearthmere-board-panel,
+.hearthmere-game-page .hearthmere-game-sidebar { display: grid; gap: 1rem; min-width: 0; }
+.hearthmere-game-page .hearthmere-status-row { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.hearthmere-game-page .hearthmere-dice { display: inline-grid; place-items: center; min-width: 3rem; min-height: 2.2rem; border: 1px solid var(--hearthmere-amber); border-radius: 9px; background: #f3dcac; color: #392711; font-weight: 950; letter-spacing: .08em; }
+.hearthmere-game-page[data-dice-moving="true"] .hearthmere-dice { animation: hearthmere-dice .45s ease-in-out 2; }
+.hearthmere-game-page .hearthmere-board-scroll { width: 100%; min-width: 0; overflow: auto; overscroll-behavior-inline: contain; border: 1px solid var(--hearthmere-line); border-radius: 12px; background: radial-gradient(circle at 50% 48%, #294b51, #10272d 68%, #09191e); scrollbar-gutter: stable; }
+.hearthmere-game-page .hearthmere-board { width: 100%; min-width: 0; }
+.hearthmere-game-page .hearthmere-board svg { display: block; width: 100%; height: auto; min-width: 39rem; }
+.hearthmere-game-page .hearthmere-board-empty { min-height: 24rem; display: grid; place-items: center; padding: 2rem; color: var(--hearthmere-muted); }
+.hearthmere-game-page .hearthmere-water { fill: #173b43; }
+.hearthmere-game-page .hearthmere-hex { stroke: #d4c28e; stroke-width: 2; }
+.hearthmere-game-page .terrain-birch { fill: #668c64; }
+.hearthmere-game-page .terrain-peat { fill: #635044; }
+.hearthmere-game-page .terrain-salt { fill: #c7c8bb; }
+.hearthmere-game-page .terrain-barley { fill: #c89d49; }
+.hearthmere-game-page .terrain-copper { fill: #a85f3f; }
+.hearthmere-game-page .terrain-mere { fill: #477f8c; }
+.hearthmere-game-page .hearthmere-motif { fill: none; stroke: rgba(19, 34, 31, .6); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.hearthmere-game-page .hearthmere-number { fill: #f8e9bf; stroke: #6b4c2c; stroke-width: 2; }
+.hearthmere-game-page .hearthmere-number-text { fill: #302319; font-size: 18px; font-weight: 950; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.hearthmere-game-page .hearthmere-edge-line { stroke: rgba(236, 224, 183, .28); stroke-width: 3; }
+.hearthmere-game-page .hearthmere-trail { fill: none; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 2 11; }
+.hearthmere-game-page .hearthmere-trail-shadow { fill: none; stroke: rgba(19, 22, 18, .65); stroke-width: 13; stroke-linecap: round; }
+.hearthmere-game-page .hearthmere-building { stroke: #2a2119; stroke-width: 2.5; }
+.hearthmere-game-page .hearthmere-roof { fill: #35251f; }
+.hearthmere-game-page .hearthmere-window { fill: #ffd978; stroke: #69411e; stroke-width: 1.5; filter: drop-shadow(0 0 4px #ffc75a); }
+.hearthmere-game-page .hearthmere-dock { fill: none; stroke: #aa8055; stroke-width: 7; stroke-linecap: square; }
+.hearthmere-game-page .hearthmere-dock-plank { stroke: #402d21; stroke-width: 2; }
+.hearthmere-game-page .hearthmere-dock-label { fill: #f8e9bf; font-size: 13px; font-weight: 900; text-anchor: middle; }
+.hearthmere-game-page .hearthmere-fog { pointer-events: none; animation: hearthmere-fog 7s ease-in-out infinite alternate; }
+.hearthmere-game-page .hearthmere-fog-cloud { fill: rgba(226, 236, 224, .58); stroke: rgba(255, 255, 255, .55); stroke-width: 1.5; }
+.hearthmere-game-page .hearthmere-target { cursor: pointer; outline: none; }
+.hearthmere-game-page .hearthmere-target-hit { fill: transparent; stroke: transparent; stroke-width: 44; pointer-events: stroke; }
+.hearthmere-game-page .hearthmere-target[data-kind="vertex"] .hearthmere-target-hit { pointer-events: all; }
+.hearthmere-game-page .hearthmere-target-indicator { fill: rgba(255, 224, 129, .18); stroke: #ffe18a; stroke-width: 3; stroke-dasharray: 7 5; }
+.hearthmere-game-page .hearthmere-target:hover .hearthmere-target-indicator,
+.hearthmere-game-page .hearthmere-target:focus .hearthmere-target-indicator,
+.hearthmere-game-page .hearthmere-target[data-selected="true"] .hearthmere-target-indicator { fill: rgba(255, 224, 129, .42); stroke-width: 5; }
+.hearthmere-game-page .hearthmere-target:focus .hearthmere-target-indicator { filter: drop-shadow(0 0 5px #fff1a5); }
+.hearthmere-game-page [data-seat="0"] { --seat-color: var(--hearthmere-seat-0); }
+.hearthmere-game-page [data-seat="1"] { --seat-color: var(--hearthmere-seat-1); }
+.hearthmere-game-page [data-seat="2"] { --seat-color: var(--hearthmere-seat-2); }
+.hearthmere-game-page [data-seat="3"] { --seat-color: var(--hearthmere-seat-3); }
+.hearthmere-game-page .hearthmere-building[data-seat],
+.hearthmere-game-page .hearthmere-trail[data-seat],
+.hearthmere-game-page .hearthmere-seat-marker[data-seat] { fill: var(--seat-color); stroke: var(--seat-color); }
+.hearthmere-game-page .hearthmere-seat-marker { width: 1rem; height: 1rem; flex: 0 0 auto; border: 2px solid color-mix(in srgb, var(--seat-color) 70%, white); background: var(--seat-color); }
+.hearthmere-game-page .hearthmere-seat-marker[data-shape="circle"] { border-radius: 50%; }
+.hearthmere-game-page .hearthmere-seat-marker[data-shape="diamond"] { transform: rotate(45deg) scale(.8); }
+.hearthmere-game-page .hearthmere-seat-marker[data-shape="triangle"] { width: 0; height: 0; border-inline: .55rem solid transparent; border-bottom: 1rem solid var(--seat-color); border-top: 0; background: transparent; }
+.hearthmere-game-page .hearthmere-seat-list,
+.hearthmere-game-page .hearthmere-log { display: grid; gap: .55rem; margin: 0; padding-left: 1.3rem; }
+.hearthmere-game-page .hearthmere-seat-list li { padding: .55rem; border-left: 4px solid var(--seat-color, var(--hearthmere-line)); background: rgba(8, 24, 27, .35); }
+.hearthmere-game-page .hearthmere-seat-heading { display: flex; gap: .55rem; align-items: center; font-weight: 900; }
+.hearthmere-game-page .hearthmere-seat-meta { display: block; color: var(--hearthmere-muted); font-size: .88rem; }
+.hearthmere-game-page .hearthmere-action-panel,
+.hearthmere-game-page .hearthmere-target-form,
+.hearthmere-game-page .hearthmere-hand-view,
+.hearthmere-game-page .hearthmere-hand-block { display: grid; gap: .75rem; min-width: 0; }
+.hearthmere-game-page .hearthmere-target-form,
+.hearthmere-game-page .hearthmere-hand-block { padding: .8rem; border: 1px solid var(--hearthmere-line); border-radius: 9px; background: rgba(7, 24, 27, .46); }
+.hearthmere-game-page .hearthmere-goods-grid { display: grid; grid-template-columns: repeat(5, minmax(5rem, 1fr)); gap: .5rem; min-width: 0; }
+.hearthmere-game-page .hearthmere-good { display: grid; gap: .15rem; min-width: 0; padding: .55rem; border: 1px solid var(--hearthmere-line); border-radius: 8px; background: rgba(13, 34, 36, .58); }
+.hearthmere-game-page .hearthmere-good strong { color: var(--hearthmere-amber); }
+.hearthmere-game-page .hearthmere-good input { width: 100%; min-height: 44px; }
+.hearthmere-game-page .hearthmere-trade-summary { margin: 0; padding: .65rem; border-left: 4px solid var(--hearthmere-copper); background: rgba(7, 24, 27, .45); }
+.hearthmere-game-page .hearthmere-tiding-list { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.hearthmere-game-page .hearthmere-tiding-list li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+.hearthmere-game-page .hearthmere-result { font-size: 1.1rem; font-weight: 900; color: var(--hearthmere-amber); }
+.hearthmere-game-page .hearthmere-button-danger { border-color: #df7180; color: #ff9aaa; }
+.hearthmere-game-page .hearthmere-action-panel[hidden],
+.hearthmere-game-page .hearthmere-target-form[hidden],
+.hearthmere-game-page .hearthmere-game-sidebar section[hidden] { display: none; }
+@keyframes hearthmere-fog { from { transform: translateX(-7px); opacity: .72; } to { transform: translateX(8px); opacity: .94; } }
+@keyframes hearthmere-dice { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(-8deg) scale(1.08); } 70% { transform: rotate(8deg) scale(.96); } }
+@media (max-width: 1000px) {
+    .hearthmere-game-page .hearthmere-game-layout { grid-template-columns: minmax(0, 1fr); }
+    .hearthmere-game-page .hearthmere-game-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+    .hearthmere-game-page .hearthmere-game-sidebar { grid-template-columns: minmax(0, 1fr); }
+    .hearthmere-game-page .hearthmere-goods-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+    .hearthmere-game-page .hearthmere-board svg { width: 39rem; min-width: 39rem; }
+    .hearthmere-game-page .hearthmere-board-scroll { max-width: 100%; }
+    .hearthmere-game-page .hearthmere-goods-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hearthmere-game-page .hearthmere-fog,
+    .hearthmere-game-page[data-dice-moving="true"] .hearthmere-dice { animation: none; }
+}
