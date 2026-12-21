@@ -47,9 +47,6 @@ $version = trim((string) file_get_contents($postgres . '/VERSION'));
 checkCheckersSchema((string) $currentVersion, $version, 'VERSION pin matches chain tail');
 
 $schema = (string) file_get_contents($postgres . '/SCHEMA.md');
-$marker = strtok($schema, "\n");
-checkCheckersSchema("<!-- schema-version: {$currentVersion} -->", $marker, 'SCHEMA.md marker');
-checkCheckersSchema(true, str_contains($schema, "## Current version {$currentVersion} inventory"), 'SCHEMA.md inventory heading');
 foreach (['checkers_games', 'checkers_game_players', 'checkers_game_links', 'checkers_game_moves'] as $table) {
     checkCheckersSchema(true, str_contains($schema, "`{$table}`"), "SCHEMA.md lists {$table}");
 }

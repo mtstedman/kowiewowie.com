@@ -18,6 +18,8 @@ $publicPages = [
     'htdocs/guess-who/game.php' => ['requestUri' => '/guess-who/game.php', 'currentSection' => 'games'],
     'htdocs/blokus/index.php' => ['requestUri' => '/blokus/', 'currentSection' => 'games'],
     'htdocs/blokus/game.php' => ['requestUri' => '/blokus/game.php', 'currentSection' => 'games'],
+    'htdocs/clue/index.php' => ['requestUri' => '/clue/', 'currentSection' => 'games'],
+    'htdocs/clue/game.php' => ['requestUri' => '/clue/game.php?game=00000000-0000-4000-8000-000000000000', 'currentSection' => 'games'],
     'htdocs/crabs/index.php' => ['requestUri' => '/crabs/', 'currentSection' => 'crabs'],
     'htdocs/trivia/index.php' => ['requestUri' => '/trivia/', 'currentSection' => 'games'],
     'htdocs/trivia/game.php' => ['requestUri' => '/trivia/game.php', 'currentSection' => 'games'],
@@ -180,6 +182,88 @@ public_ux_assert(
     'Games shelf must include a Guess Who card linking to the implemented lobby.'
 );
 public_ux_assert(is_file($root . '/htdocs/guess-who/index.php'), 'Guess Who shelf link must target the implemented lobby route.');
+public_ux_assert(
+    (bool) preg_match('/<article class="games-feature-card">(?:(?!<\/article>).)*<h3>Clue<\/h3>(?:(?!<\/article>).)*<a class="text-link" href="\/clue\/" aria-label="Play Clue">/s', $gamesHtml),
+    'Games shelf must include a Clue card linking to the implemented lobby.'
+);
+public_ux_assert(is_file($root . '/htdocs/clue/index.php'), 'Clue shelf link must target the implemented lobby route.');
+
+$clueLobbyHtml = render_public_page($root, 'htdocs/clue/index.php', '/clue/');
+public_ux_assert(
+    strpos($clueLobbyHtml, '<main class="clue-page" data-clue-lobby>') !== false
+        && strpos($clueLobbyHtml, '<section class="clue-hero" aria-labelledby="clue-title">') !== false
+        && strpos($clueLobbyHtml, '<section class="clue-layout" aria-label="Clue lobby">') !== false,
+    'Clue lobby must expose its main, labelled hero, and lobby landmarks.'
+);
+foreach ([
+    'id="clue-create-form"',
+    'for="clue-max-players"',
+    'id="clue-max-players" name="max_players"',
+    'for="clue-creator-suspect"',
+    'id="clue-creator-suspect" name="suspect"',
+    'id="clue-profile-form"',
+    'for="clue-display-name"',
+    'id="clue-display-name" name="display_name" type="text"',
+    'id="clue-invite-form"',
+    'for="clue-invite-value"',
+    'id="clue-recovery-form"',
+    'for="clue-recovery-value"',
+] as $clueLobbyControl) {
+    public_ux_assert(strpos($clueLobbyHtml, $clueLobbyControl) !== false, 'Clue lobby is missing accessible control markup: ' . $clueLobbyControl);
+}
+public_ux_assert(
+    strpos($clueLobbyHtml, 'id="clue-lobby-alert" role="alert" hidden') !== false
+        && substr_count($clueLobbyHtml, 'role="status" aria-live="polite"') >= 4
+        && strpos($clueLobbyHtml, 'id="clue-games-list" aria-live="polite"') !== false,
+    'Clue lobby must expose live error, status, and saved-game feedback.'
+);
+
+$clueGameHtml = render_public_page($root, 'htdocs/clue/game.php', '/clue/game.php?game=00000000-0000-4000-8000-000000000000');
+public_ux_assert(
+    strpos($clueGameHtml, '<main class="clue-page clue-game-page" data-clue-game data-phase="loading">') !== false
+        && strpos($clueGameHtml, '<section class="clue-game-layout" aria-label="Clue board and case details">') !== false
+        && strpos($clueGameHtml, '<aside class="clue-game-sidebar" aria-label="Case details">') !== false,
+    'Clue game must expose its main, board, and case-detail landmarks.'
+);
+foreach ([
+    'clue-board',
+    'clue-game-summary',
+    'clue-game-error',
+    'clue-turn-status',
+    'clue-seat-list',
+    'clue-action-panel',
+    'clue-action-message',
+    'clue-hand',
+    'clue-notebook',
+    'clue-history',
+    'clue-invite-url',
+    'clue-rejoin-url',
+    'clue-announcer',
+] as $clueGameId) {
+    public_ux_assert(strpos($clueGameHtml, 'id="' . $clueGameId . '"') !== false, 'Clue game is missing required DOM ID: ' . $clueGameId);
+}
+public_ux_assert(
+    strpos($clueGameHtml, 'id="clue-board" role="group" aria-label="Clue mansion board" aria-describedby="clue-board-help"') !== false
+        && strpos($clueGameHtml, 'id="clue-action-panel" aria-labelledby="clue-actions-title"') !== false
+        && strpos($clueGameHtml, 'for="clue-destination-select"') !== false
+        && strpos($clueGameHtml, 'for="clue-invite-url"') !== false
+        && strpos($clueGameHtml, 'for="clue-rejoin-url"') !== false,
+    'Clue game must label the mansion, action panel, move control, and private links.'
+);
+public_ux_assert(
+    strpos($clueGameHtml, 'id="clue-game-error" role="alert" hidden') !== false
+        && strpos($clueGameHtml, 'id="clue-action-message" role="status" aria-live="polite"') !== false
+        && strpos($clueGameHtml, 'id="clue-history" aria-live="polite"') !== false
+        && strpos($clueGameHtml, 'id="clue-announcer" role="status" aria-live="assertive"') !== false,
+    'Clue game must expose alert, action, history, and assertive announcement feedback.'
+);
+
+$clueApiScript = file_get_contents($root . '/htdocs/assets/js/clue-api.js');
+public_ux_assert(is_string($clueApiScript), 'Unable to read Clue API client script.');
+public_ux_assert(
+    strpos($clueApiScript, 'export const gameHref = (id) => `/clue/game.php?game=${encodeURIComponent(id)}`;') !== false,
+    'Clue lobby navigation must build canonical game links from created and joined cases.'
+);
 
 $blokusLobbyHtml = render_public_page($root, 'htdocs/blokus/index.php', '/blokus/');
 public_ux_assert(

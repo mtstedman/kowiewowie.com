@@ -77,6 +77,13 @@ $metaDescription = 'Board games and per-game strategy notes from wowiekowie.com.
                     </article>
 
                     <article class="games-feature-card">
+                        <span class="feature-number">Mansion mystery</span>
+                        <h3>Clue</h3>
+                        <p>Gather three to six detectives, share invitations, and solve the mansion mystery together.</p>
+                        <a class="text-link" href="/clue/" aria-label="Play Clue">Play Clue <span aria-hidden="true">-&gt;</span></a>
+                    </article>
+
+                    <article class="games-feature-card">
                         <span class="feature-number">Breeding planner</span>
                         <h3>Palworld</h3>
                         <p>Combine your pals' passive traits and find a breeding route to your next partner.</p>

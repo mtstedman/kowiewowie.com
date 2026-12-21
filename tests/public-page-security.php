@@ -17,6 +17,8 @@ $securityContractPages = [
     'htdocs/checkers/game.php' => '/checkers/game.php',
     'htdocs/guess-who/index.php' => '/guess-who/',
     'htdocs/guess-who/game.php' => '/guess-who/game.php',
+    'htdocs/clue/index.php' => '/clue/',
+    'htdocs/clue/game.php' => '/clue/game.php?game=00000000-0000-4000-8000-000000000000',
     'htdocs/trivia/index.php' => '/trivia/',
     'htdocs/trivia/game.php' => '/trivia/game.php',
     'htdocs/crabs/index.php' => '/crabs/',

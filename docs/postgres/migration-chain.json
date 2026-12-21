@@ -297,6 +297,15 @@
           "sha256": "7c149aedfcf2e565c38583dc4365bbf6fc8bc282c743cef96b7d656b68755c7c"
         }
       ]
+    },
+    {
+      "version": 34,
+      "updates": [
+        {
+          "file": "updates/034_clue_games.sql",
+          "sha256": "e27cf845c7f23e4811a8e933a8fc1a46075e0e16c57641601be1752da0d451bd"
+        }
+      ]
     }
   ]
 }

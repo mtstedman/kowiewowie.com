@@ -1,0 +1,78 @@
+.clue-game-page { min-width: 0; }
+.clue-text-link { color: var(--clue-accent); }
+.clue-game-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(17rem, .8fr); gap: clamp(1rem, 3vw, 1.5rem); align-items: start; min-width: 0; }
+.clue-board-panel,
+.clue-game-sidebar { min-width: 0; }
+.clue-game-sidebar { display: grid; gap: 1rem; }
+.clue-status-row { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.clue-game-page [hidden] { display: none !important; }
+.clue-result { color: var(--clue-success); font-weight: 900; }
+.clue-local-note,
+.clue-board-help { color: var(--clue-muted); font-size: .9rem; }
+
+.clue-board { display: grid; gap: .75rem; width: 100%; min-width: 0; }
+.clue-board-grid { display: grid; grid-template-columns: repeat(var(--clue-columns, 24), minmax(0, 1fr)); width: 100%; min-width: 0; aspect-ratio: 24 / 25; border: 1px solid var(--clue-line); background: rgba(8, 14, 27, .72); overflow: hidden; }
+.clue-board-cell { position: relative; box-sizing: border-box; display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; border-right: 1px solid rgba(255,255,255,.07); border-bottom: 1px solid rgba(255,255,255,.07); border-radius: 0; background: rgba(63, 84, 112, .2); color: var(--clue-ink); padding: 0; font: inherit; overflow: visible; }
+button.clue-board-cell { cursor: pointer; background: rgba(94, 230, 160, .32); box-shadow: inset 0 0 0 2px var(--clue-success); z-index: 3; }
+button.clue-board-cell:hover { background: rgba(94, 230, 160, .48); }
+button.clue-board-cell:focus-visible { outline: 3px solid var(--clue-focus); outline-offset: -1px; z-index: 5; }
+.clue-board-cell[data-selected="true"] { background: rgba(255, 119, 220, .45); box-shadow: inset 0 0 0 2px var(--clue-focus); }
+.clue-board-cell[data-kind="blocked"] { background: rgba(0, 0, 0, .62); }
+.clue-board-cell[data-kind="room"] { background: rgba(58, 32, 74, .68); }
+.clue-board-cell[data-door] { box-shadow: inset 0 0 0 2px var(--clue-accent); }
+button.clue-board-cell[data-door] { box-shadow: inset 0 0 0 2px var(--clue-success), inset 0 0 0 4px var(--clue-accent); }
+.clue-room-label { position: absolute; inset: 0 auto auto 0; z-index: 2; display: inline-flex; gap: .2rem; width: max-content; max-width: min(9rem, 500%); color: var(--clue-ink); padding: .1rem .2rem; font-size: clamp(.42rem, 1vw, .7rem); font-weight: 900; line-height: 1; text-shadow: 0 1px 3px #000; pointer-events: none; overflow-wrap: anywhere; }
+.clue-room-code { color: var(--clue-ink); }
+.clue-board-pieces { display: grid; place-items: center; width: clamp(.5rem, 2vw, 1rem); height: clamp(.5rem, 2vw, 1rem); border-radius: 50%; background: var(--clue-focus); color: #111; font-size: clamp(.35rem, .8vw, .58rem); font-weight: 950; line-height: 1; }
+.clue-room-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.clue-room-key-item { display: grid; gap: .15rem; min-width: 0; border: 1px solid var(--clue-line); border-radius: 7px; padding: .45rem; background: rgba(8, 14, 27, .45); }
+.clue-room-key-item strong,
+.clue-room-key-item span { overflow-wrap: anywhere; }
+.clue-room-key-item span { color: var(--clue-muted); font-size: .8rem; }
+
+.clue-action-panel,
+.clue-action-form { display: grid; gap: .75rem; min-width: 0; }
+.clue-action-panel { border-top: 1px solid var(--clue-line); padding-top: .9rem; }
+.clue-action-panel > p,
+.clue-accusation > p { margin: 0; }
+.clue-action-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.clue-accusation { border: 1px solid rgba(255, 119, 220, .5); border-radius: 8px; background: rgba(40, 6, 30, .45); padding: .75rem; }
+.clue-button-danger { border-color: var(--clue-error); color: var(--clue-error); }
+.clue-button-danger:hover,
+.clue-button-danger:focus-visible { color: var(--clue-error); }
+
+.clue-seat-list,
+.clue-card-list,
+.clue-history { display: grid; gap: .45rem; margin: 0; padding-left: 1.4rem; }
+.clue-seat-list li,
+.clue-card-list li,
+.clue-history li { min-width: 0; overflow-wrap: anywhere; }
+.clue-seat-list [data-current="true"] { color: var(--clue-success); font-weight: 900; }
+.clue-history { max-height: 24rem; overflow: auto; color: var(--clue-muted); }
+.clue-history strong { color: var(--clue-ink); }
+#clue-invite-url,
+#clue-spectate-url,
+#clue-rejoin-url { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: .78rem; overflow-wrap: anywhere; }
+
+.clue-notebook-group { display: grid; gap: .35rem; }
+.clue-notebook-group h3 { margin: 0; color: var(--clue-muted); font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; }
+.clue-notebook-list { display: grid; gap: .25rem; }
+.clue-notebook-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, .8fr); gap: .5rem; align-items: center; min-width: 0; }
+.clue-notebook-row span { overflow-wrap: anywhere; }
+.clue-notebook-row select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--clue-line); border-radius: 7px; background: rgba(8, 14, 27, .75); color: var(--clue-ink); padding: .45rem; font: inherit; }
+
+@media (max-width: 900px) {
+    .clue-game-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .clue-room-key,
+    .clue-action-fields { grid-template-columns: minmax(0, 1fr); }
+    .clue-board-grid { aspect-ratio: auto; min-height: min(92vw, 28rem); }
+    .clue-room-label { display: inline-flex; font-size: .72rem; max-width: 400%; }
+    .clue-room-code { display: inline; }
+    .clue-room-name { display: none; }
+    .clue-notebook-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .clue-board-cell { scroll-behavior: auto; }
+}
