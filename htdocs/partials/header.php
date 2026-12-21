@@ -22,6 +22,7 @@ $publicSectionAliases = [
     'decks' => 'games',
     'stratego' => 'games',
     'checkers' => 'games',
+    'blokus' => 'games',
 ];
 
 $gameSubNavItems = [
@@ -31,6 +32,7 @@ $gameSubNavItems = [
     'risk' => ['href' => '/risk/', 'label' => 'Risk'],
     'stratego' => ['href' => '/stratego/', 'label' => 'Stratego'],
     'checkers' => ['href' => '/checkers/', 'label' => 'Checkers'],
+    'blokus' => ['href' => '/blokus/', 'label' => 'Blokus'],
     'palworld' => ['href' => '/palworld/', 'label' => 'Palworld'],
     'decks' => ['href' => '/decks/', 'label' => 'Magic Decks'],
 ];

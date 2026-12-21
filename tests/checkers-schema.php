@@ -23,10 +23,15 @@ $chain = json_decode(
 );
 $versions = $chain['versions'] ?? [];
 $tail = $versions[count($versions) - 1] ?? [];
-$update = $tail['updates'][0] ?? [];
+$checkersVersions = array_values(array_filter(
+    $versions,
+    static fn (array $version): bool => ($version['version'] ?? null) === 31,
+));
+checkCheckersSchema(1, count($checkersVersions), 'version 31 exists uniquely');
+$checkersVersion = $checkersVersions[0] ?? [];
+$update = $checkersVersion['updates'][0] ?? [];
 
-checkCheckersSchema(31, $tail['version'] ?? null, 'migration chain tail version');
-checkCheckersSchema(1, count($tail['updates'] ?? []), 'version 31 update count');
+checkCheckersSchema(1, count($checkersVersion['updates'] ?? []), 'version 31 update count');
 checkCheckersSchema('updates/031_checkers_games.sql', $update['file'] ?? null, 'version 31 update file');
 
 $migrationPath = $postgres . '/updates/031_checkers_games.sql';
@@ -36,13 +41,15 @@ if ($actualHash !== $expectedHash) {
 }
 checkCheckersSchema($actualHash, $update['sha256'] ?? null, 'version 31 chain checksum');
 
+$currentVersion = $tail['version'] ?? null;
+checkCheckersSchema(true, is_int($currentVersion) && $currentVersion >= 31, 'chain includes version 31 or later');
 $version = trim((string) file_get_contents($postgres . '/VERSION'));
-checkCheckersSchema((string) ($tail['version'] ?? ''), $version, 'VERSION pin matches chain tail');
+checkCheckersSchema((string) $currentVersion, $version, 'VERSION pin matches chain tail');
 
 $schema = (string) file_get_contents($postgres . '/SCHEMA.md');
 $marker = strtok($schema, "\n");
-checkCheckersSchema('<!-- schema-version: 31 -->', $marker, 'SCHEMA.md marker');
-checkCheckersSchema(true, str_contains($schema, '## Current version 31 inventory'), 'SCHEMA.md inventory heading');
+checkCheckersSchema("<!-- schema-version: {$currentVersion} -->", $marker, 'SCHEMA.md marker');
+checkCheckersSchema(true, str_contains($schema, "## Current version {$currentVersion} inventory"), 'SCHEMA.md inventory heading');
 foreach (['checkers_games', 'checkers_game_players', 'checkers_game_links', 'checkers_game_moves'] as $table) {
     checkCheckersSchema(true, str_contains($schema, "`{$table}`"), "SCHEMA.md lists {$table}");
 }

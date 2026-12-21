@@ -15,6 +15,8 @@ $publicPages = [
     'htdocs/chess/game.php' => ['requestUri' => '/chess/game.php', 'currentSection' => 'games'],
     'htdocs/checkers/index.php' => ['requestUri' => '/checkers/', 'currentSection' => 'games'],
     'htdocs/checkers/game.php' => ['requestUri' => '/checkers/game.php', 'currentSection' => 'games'],
+    'htdocs/blokus/index.php' => ['requestUri' => '/blokus/', 'currentSection' => 'games'],
+    'htdocs/blokus/game.php' => ['requestUri' => '/blokus/game.php', 'currentSection' => 'games'],
     'htdocs/crabs/index.php' => ['requestUri' => '/crabs/', 'currentSection' => 'crabs'],
     'htdocs/trivia/index.php' => ['requestUri' => '/trivia/', 'currentSection' => 'games'],
     'htdocs/trivia/game.php' => ['requestUri' => '/trivia/game.php', 'currentSection' => 'games'],
@@ -164,6 +166,54 @@ foreach ($publicPages as $scriptPath => $routeExpectation) {
         public_ux_assert(strpos($html, 'class="games-subnav"') === false, $scriptPath . ' must not render the Games sub-navigation.');
     }
 }
+
+$gamesHtml = render_public_page($root, 'htdocs/games/index.php', '/games/');
+public_ux_assert(
+    (bool) preg_match('/<article class="games-feature-card">(?:(?!<\/article>).)*<h3>Blokus<\/h3>(?:(?!<\/article>).)*<a class="text-link" href="\/blokus\/" aria-label="Play Blokus">/s', $gamesHtml),
+    'Games shelf must include a Blokus card linking to the implemented lobby.'
+);
+public_ux_assert(is_file($root . '/htdocs/blokus/index.php'), 'Blokus shelf link must target the implemented lobby route.');
+
+$blokusLobbyHtml = render_public_page($root, 'htdocs/blokus/index.php', '/blokus/');
+public_ux_assert(
+    strpos($blokusLobbyHtml, '<main class="blokus-page" data-blokus-lobby>') !== false
+        && strpos($blokusLobbyHtml, '<section class="blokus-hero" aria-labelledby="blokus-title">') !== false
+        && strpos($blokusLobbyHtml, '<section class="blokus-lobby-layout" aria-label="Blokus lobby">') !== false,
+    'Blokus lobby must expose its main, labelled hero, and lobby landmarks.'
+);
+foreach ([
+    'id="blokus-create-button" type="button"',
+    'id="blokus-profile-form"',
+    'id="blokus-display-name" name="display_name" type="text"',
+    'id="blokus-invite-form"',
+    'id="blokus-invite-value" type="text"',
+    'id="blokus-recovery-form"',
+    'id="blokus-recovery-value" type="text"',
+] as $lobbyControl) {
+    public_ux_assert(strpos($blokusLobbyHtml, $lobbyControl) !== false, 'Blokus lobby is missing accessible control markup: ' . $lobbyControl);
+}
+
+$blokusGameHtml = render_public_page($root, 'htdocs/blokus/game.php', '/blokus/game.php');
+public_ux_assert(
+    strpos($blokusGameHtml, '<main class="blokus-page blokus-game-page" data-blokus-game>') !== false
+        && strpos($blokusGameHtml, '<section class="blokus-game-layout" aria-label="Blokus board and game details">') !== false
+        && strpos($blokusGameHtml, '<aside class="blokus-sidebar" aria-label="Blokus game details">') !== false,
+    'Blokus game must expose its main, board, and game-detail landmarks.'
+);
+public_ux_assert(
+    strpos($blokusGameHtml, '<div class="blokus-placement-controls" aria-label="Placement controls">') !== false
+        && strpos($blokusGameHtml, 'id="blokus-rotate-button" type="button"') !== false
+        && strpos($blokusGameHtml, 'id="blokus-reflect-button" type="button" aria-pressed="false"') !== false
+        && strpos($blokusGameHtml, 'id="blokus-clear-button" type="button"') !== false
+        && strpos($blokusGameHtml, 'id="blokus-confirm-button" type="button"') !== false,
+    'Blokus game must provide labelled placement controls with accessible buttons.'
+);
+public_ux_assert(
+    strpos($blokusGameHtml, 'id="blokus-board-scroll" tabindex="0" aria-label="Scrollable Blokus board area"') !== false
+        && strpos($blokusGameHtml, 'id="blokus-board" role="grid" aria-label="Blokus board, columns A through T and rows 1 through 20" aria-describedby="blokus-board-help"') !== false
+        && strpos($blokusGameHtml, 'id="blokus-piece-list" role="listbox" aria-label="Remaining Blokus pieces"') !== false,
+    'Blokus board and piece supply must expose keyboard focus and named composite roles.'
+);
 
 $homeHtml = render_public_page($root, 'htdocs/index.php', '/');
 public_ux_assert(

@@ -1,9 +1,9 @@
-<!-- schema-version: 31 -->
+<!-- schema-version: 32 -->
 
 # PostgreSQL schema
 
 The wowiekowie.com database schema is pinned by [`VERSION`](VERSION). The
-current release pin is **version 31**. `migration-chain.json` is the ordered,
+current release pin is **version 32**. `migration-chain.json` is the ordered,
 machine-readable history, and every executable SQL update lives in `updates/`.
 
 The version pin describes the schema required by the same application release.
@@ -48,13 +48,14 @@ per-file execution ledger.
 | 29 | `029_romjs_netplay_roles.sql` | Add package-bound protocol-3 watch/play rooms; preserve all version-28 objects/history |
 | 30 | `030_chess_play_clock.sql` | Per-color elapsed play clocks for chess games, without a time control or flag-fall |
 | 31 | `031_checkers_games.sql` | Online checkers games, seated players, play and spectate links, move history, clocks, and takebacks |
+| 32 | `032_blokus_games.sql` | Durable four-player Blokus games, color seats, reusable play and spectate links, rejoin tokens, and move history |
 
 The two historical filenames beginning with `002` are intentionally preserved:
 their full basenames are already stored in production's migration ledger. The
 ledger keys on full basenames, so the two `013` and two `024` files are also
 distinct updates.
 
-## Current version 31 inventory
+## Current version 32 inventory
 
 - Authentication: `users`, `oauth_accounts`, `oauth_authorization_requests`,
   and `refresh_tokens`
@@ -70,6 +71,8 @@ distinct updates.
   elapsed play time
 - Checkers: `checkers_games`, `checkers_game_players`, `checkers_game_links`, and
   `checkers_game_moves`
+- Blokus: `blokus_games`, `blokus_game_players`, `blokus_game_links`, and
+  `blokus_game_moves`
 - Trivia: `trivia_rooms`, `trivia_players`, `trivia_room_links`,
   `trivia_link_claims`, `trivia_question_catalog`, `trivia_prompts`,
   `trivia_rounds` (including key lock, memory match, poison chalices, sword
@@ -400,6 +403,37 @@ row, so replacing or deleting a version removes all of its rows.
 
 Every foreign-key column leads an index, so replacing a version cascades
 without sequential scans.
+
+## Blokus game storage
+
+The Blokus tables store durable online multiplayer games separately from the
+static `games` content catalog. `blokus_games` uses UUID internal and public IDs,
+a lifecycle `status` of `waiting`, `active`, or `finished`, the serialized domain
+`state` (`jsonb`), and a non-negative `state_version` for optimistic concurrency.
+`created_at`, `updated_at`, `started_at`, and `finished_at` record the game
+lifecycle, and the status/update index serves game listings.
+
+`blokus_game_players` stores at most one blue, yellow, red, and green seat per
+game. Each seat can reference a registered `user_id` or shared
+`chess_guest_profiles` identity, never both at once, plus a 1-40 character
+`display_name` snapshot.
+Users and guest profiles are each unique within a game. Identity foreign keys
+use `ON DELETE SET NULL` so historical seats survive identity deletion, while
+deleting a game cascades to all seats. The nullable `rejoin_token_hash` stores
+only a unique lowercase hexadecimal SHA-256 digest; the private raw recovery
+credential is never stored.
+
+`blokus_game_links` stores only unique lowercase hexadecimal SHA-256 token
+hashes. A link's `purpose` is `play` or `spectate`, and optional expiry and
+revocation timestamps control its lifetime. Play links are shared and reusable
+until all four color seats are occupied; spectate links never grant a seat.
+
+`blokus_game_moves` is the ordered move ledger, unique by `(game_id, turn)`.
+Each row records the moving color, a `placement` JSON object with `piece_id`,
+`rotation`, `reflected`, `x`, and `y`, the complete `state_before` JSON snapshot,
+and its creation time. Game deletion cascades through links and moves; unique
+and supporting indexes serve public game lookup, player game lists, move
+history, and token lookup.
 
 ## Risk game storage
 

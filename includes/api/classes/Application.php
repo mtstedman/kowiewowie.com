@@ -13,6 +13,7 @@ use Wowie\Api\Chess\ChessEngine;
 use Wowie\Api\Chess\ChessIdentityService;
 use Wowie\Api\Chess\ChessRepository;
 use Wowie\Api\Checkers\CheckersRepository;
+use Wowie\Api\Blokus\BlokusRepository;
 use Wowie\Api\Collectibles\CollectibleCollectionRepository;
 use Wowie\Api\Collectibles\CollectiblesRepository;
 use Wowie\Api\Content\ContentRepository;
@@ -39,6 +40,7 @@ final class Application
     private readonly ScryfallClient $scryfall;
     private readonly ChessRepository $chess;
     private readonly CheckersRepository $checkers;
+    private readonly BlokusRepository $blokus;
     private readonly ChessIdentityService $chessGuests;
     private readonly TriviaIdentityService $triviaGuests;
     private readonly TriviaRepository $trivia;
@@ -68,6 +70,7 @@ final class Application
         $this->scryfall = new ScryfallClient();
         $this->chess = new ChessRepository($pdo, new ChessEngine());
         $this->checkers = new CheckersRepository($pdo);
+        $this->blokus = new BlokusRepository($pdo);
         $this->chessGuests = new ChessIdentityService($pdo);
         $this->triviaGuests = new TriviaIdentityService($pdo);
         $this->trivia = new TriviaRepository($pdo);
@@ -133,7 +136,7 @@ final class Application
                     'refresh' => '/v1/auth/refresh',
                     'oauth' => ['/v1/auth/oauth/google/start', '/v1/auth/oauth/github/start'],
                 ],
-                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
+                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/blokus/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
             ]);
         }
 
@@ -274,6 +277,11 @@ final class Application
         $chessResponse = $this->dispatchChess($request);
         if ($chessResponse !== null) {
             return $chessResponse;
+        }
+
+        $blokusResponse = $this->dispatchBlokus($request);
+        if ($blokusResponse !== null) {
+            return $blokusResponse;
         }
 
         $checkersResponse = $this->dispatchCheckers($request);
@@ -693,6 +701,135 @@ final class Application
                 $game = $this->stratego->resign($publicId, $identity);
             }
             return $this->withChessIdentity(Response::json(['data' => $game]), $identity);
+        }
+
+        return null;
+    }
+
+    private function dispatchBlokus(Request $request): ?Response
+    {
+        if ($request->path === '/v1/blokus/games') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => ['games' => $this->blokus->listGamesForIdentity($identity)],
+                ]), $identity);
+            }
+            if ($request->method === 'POST') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->blokus->createGame([], $identity),
+                ], 201), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Blokus games.');
+        }
+
+        if ($request->path === '/v1/blokus/profile') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            if ($request->method === 'PATCH') {
+                $body = $request->json();
+                $displayName = $body['display_name'] ?? null;
+                if (!is_string($displayName)) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $displayName = trim($displayName);
+                if ($displayName === '' || mb_strlen($displayName) > 40) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $identity['guest_profile'] = $this->chessGuests->updateDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    $displayName,
+                );
+                $this->blokus->updateGuestProfileSeatDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    (string) $identity['guest_profile']['display_name'],
+                );
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for the Blokus profile.');
+        }
+
+        if ($request->path === '/v1/blokus/links/claim') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Blokus invitation claims.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->blokus->claimLink($token, $identity),
+            ]), $identity);
+        }
+
+        if ($request->path === '/v1/blokus/rejoin') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Blokus rejoins.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->blokus->rejoinSeat($token, $identity),
+            ]), $identity);
+        }
+
+        if (preg_match('#^/v1/blokus/games/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:/(moves))?$#i', $request->path, $matches)) {
+            $identity = $this->resolveChessIdentity($request);
+            $publicId = $matches[1];
+            $action = $matches[2] ?? '';
+            if ($action === '') {
+                if ($request->method !== 'GET') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for this Blokus game.');
+                }
+                $sinceVersion = null;
+                if (isset($request->query['since_version'])) {
+                    $sinceVersion = filter_var($request->query['since_version'], FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 0],
+                    ]);
+                    if ($sinceVersion === false) {
+                        throw new ApiException(422, 'validation_failed', 'since_version must be a nonnegative integer.');
+                    }
+                }
+                $token = $request->query['token'] ?? null;
+                if ($token !== null && !is_string($token)) {
+                    throw new ApiException(422, 'validation_failed', 'token must be a string.');
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->blokus->findGame($publicId, $identity, $sinceVersion, $token),
+                ]), $identity);
+            }
+
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Blokus moves.');
+            }
+            $body = $request->json();
+            $pieceId = $body['piece_id'] ?? null;
+            $rotation = $body['rotation'] ?? null;
+            $reflected = $body['reflected'] ?? null;
+            $x = $body['x'] ?? null;
+            $y = $body['y'] ?? null;
+            $expectedVersion = $body['expected_version'] ?? null;
+            if (!is_string($pieceId) || trim($pieceId) === ''
+                || !is_int($rotation) || $rotation < 0 || $rotation > 3
+                || !is_bool($reflected) || !is_int($x) || !is_int($y)
+                || !is_int($expectedVersion) || $expectedVersion < 0) {
+                throw new ApiException(422, 'validation_failed', 'A move requires piece_id, rotation 0 through 3, reflected, integer x/y, and a nonnegative expected_version.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->blokus->submitMove($publicId, $body, $identity),
+            ]), $identity);
         }
 
         return null;

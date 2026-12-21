@@ -279,6 +279,15 @@
           "sha256": "47590c7ef4e12eb4e59ef40dd88b1a7d236c088901fadb33248cd2a09b79767e"
         }
       ]
+    },
+    {
+      "version": 32,
+      "updates": [
+        {
+          "file": "updates/032_blokus_games.sql",
+          "sha256": "dc9635426c04fb157cf9b7a63a40b87d8bdb1a74aedc8696e296a6aeb861747c"
+        }
+      ]
     }
   ]
 }
