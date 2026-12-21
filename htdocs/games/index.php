@@ -108,6 +108,13 @@ $metaDescription = 'Playable games, game-night tools, planners, and fetched stra
                                 <p>Gather three to six detectives, share invitations, and solve the mansion mystery together.</p>
                                 <a class="text-link" href="/clue/" aria-label="Play Clue">Play Clue <span aria-hidden="true">-&gt;</span></a>
                             </article>
+
+                            <article class="game-box">
+                                <span class="game-box-label">Classic race</span>
+                                <h4>Backgammon</h4>
+                                <p>Invite an opponent, race your checkers home, and block their path around the board.</p>
+                                <a class="text-link" href="/backgammon/" aria-label="Play Backgammon">Play Backgammon <span aria-hidden="true">-&gt;</span></a>
+                            </article>
                         </div>
                     </section>
 

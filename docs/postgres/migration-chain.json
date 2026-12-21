@@ -306,6 +306,15 @@
           "sha256": "e27cf845c7f23e4811a8e933a8fc1a46075e0e16c57641601be1752da0d451bd"
         }
       ]
+    },
+    {
+      "version": 35,
+      "updates": [
+        {
+          "file": "updates/035_backgammon_games.sql",
+          "sha256": "94bbb91358d938ab7f1693d00aa8d4682e6995fa3bf1ee8a6d5270ab85666715"
+        }
+      ]
     }
   ]
 }

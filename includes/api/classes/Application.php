@@ -7,6 +7,7 @@ namespace Wowie\Api;
 use PDO;
 use Throwable;
 use Wowie\Api\Auth\AuthService;
+use Wowie\Api\Backgammon\BackgammonRepository;
 use Wowie\Api\Auth\JwtService;
 use Wowie\Api\Auth\OAuthService;
 use Wowie\Api\Chess\ChessEngine;
@@ -42,6 +43,7 @@ final class Application
     private readonly CollectibleCollectionRepository $collection;
     private readonly ScryfallClient $scryfall;
     private readonly ChessRepository $chess;
+    private readonly BackgammonRepository $backgammon;
     private readonly CheckersRepository $checkers;
     private readonly ClueRepository $clue;
     private readonly GuessWhoRepository $guessWho;
@@ -74,6 +76,7 @@ final class Application
         $this->collection = new CollectibleCollectionRepository($pdo);
         $this->scryfall = new ScryfallClient();
         $this->chess = new ChessRepository($pdo, new ChessEngine());
+        $this->backgammon = new BackgammonRepository($pdo);
         $this->checkers = new CheckersRepository($pdo);
         $this->clue = new ClueRepository($pdo);
         $this->guessWho = new GuessWhoRepository($pdo);
@@ -143,7 +146,7 @@ final class Application
                     'refresh' => '/v1/auth/refresh',
                     'oauth' => ['/v1/auth/oauth/google/start', '/v1/auth/oauth/github/start'],
                 ],
-                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/blokus/games', '/v1/checkers/games', '/v1/clue/games', '/v1/guess-who/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
+                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/backgammon/games', '/v1/blokus/games', '/v1/checkers/games', '/v1/clue/games', '/v1/guess-who/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
             ]);
         }
 
@@ -289,6 +292,11 @@ final class Application
         $blokusResponse = $this->dispatchBlokus($request);
         if ($blokusResponse !== null) {
             return $blokusResponse;
+        }
+
+        $backgammonResponse = $this->dispatchBackgammon($request);
+        if ($backgammonResponse !== null) {
+            return $backgammonResponse;
         }
 
         $checkersResponse = $this->dispatchCheckers($request);
@@ -1166,6 +1174,145 @@ final class Application
             }
             return $this->withChessIdentity(Response::json([
                 'data' => $this->clue->createLink($publicId, $body, $identity),
+            ], 201), $identity);
+        }
+
+        return null;
+    }
+
+    private function dispatchBackgammon(Request $request): ?Response
+    {
+        if ($request->path === '/v1/backgammon/games') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                $limit = isset($request->query['limit']) ? (int) $request->query['limit'] : 100;
+                $offset = isset($request->query['offset']) ? (int) $request->query['offset'] : 0;
+                $games = $this->backgammon->listGamesForIdentity($identity, $limit, $offset);
+                return $this->withChessIdentity(Response::json([
+                    'data' => $games,
+                    'meta' => [
+                        'limit' => max(1, min(100, $limit)),
+                        'offset' => max(0, $offset),
+                        'count' => count($games),
+                    ],
+                ]), $identity);
+            }
+            if ($request->method === 'POST') {
+                $body = $request->json();
+                if (isset($body['creator_color'])
+                    && (!is_string($body['creator_color'])
+                        || !in_array(strtolower(trim($body['creator_color'])), ['white', 'black', 'random'], true))) {
+                    throw new ApiException(422, 'validation_failed', 'creator_color must be white, black or random.');
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->backgammon->createGame($body, $identity),
+                ], 201), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for backgammon games.');
+        }
+
+        if ($request->path === '/v1/backgammon/profile') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            if ($request->method === 'PATCH') {
+                $body = $request->json();
+                $displayName = $body['display_name'] ?? null;
+                if (!is_string($displayName)) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $displayName = trim($displayName);
+                if ($displayName === '' || mb_strlen($displayName) > 40) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $identity['guest_profile'] = $this->chessGuests->updateDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    $displayName,
+                );
+                $this->backgammon->updateGuestProfileSeatDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    (string) $identity['guest_profile']['display_name'],
+                );
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for the backgammon profile.');
+        }
+
+        if ($request->path === '/v1/backgammon/links/claim') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for backgammon invitation claims.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->backgammon->claimLink($token, $identity),
+            ]), $identity);
+        }
+
+        if ($request->path === '/v1/backgammon/rejoin') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for backgammon rejoins.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            $gameId = $body['game_id'] ?? null;
+            if ($gameId !== null
+                && (!is_string($gameId)
+                    || preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $gameId) !== 1)) {
+                throw new ApiException(422, 'validation_failed', 'game_id must be a backgammon game id.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->backgammon->rejoinSeat($token, $identity, $gameId),
+            ]), $identity);
+        }
+
+        if (preg_match('#^/v1/backgammon/games/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:/(actions|links))?$#i', $request->path, $matches)) {
+            $identity = $this->resolveChessIdentity($request);
+            $publicId = $matches[1];
+            $resource = $matches[2] ?? '';
+            if ($resource === '') {
+                if ($request->method !== 'GET') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for this backgammon game.');
+                }
+                $sinceVersion = null;
+                if (isset($request->query['since_version'])) {
+                    $sinceVersion = filter_var($request->query['since_version'], FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 0],
+                    ]);
+                    if ($sinceVersion === false) {
+                        throw new ApiException(422, 'validation_failed', 'since_version must be a nonnegative integer.');
+                    }
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->backgammon->findGame($publicId, $identity, $sinceVersion),
+                ]), $identity);
+            }
+
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', $resource === 'actions'
+                    ? 'That method is not supported for backgammon actions.'
+                    : 'That method is not supported for backgammon invitation links.');
+            }
+            if ($resource === 'actions') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->backgammon->submitAction($publicId, $request->json(), $identity),
+                ]), $identity);
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->backgammon->createLink($publicId, $identity),
             ], 201), $identity);
         }
 

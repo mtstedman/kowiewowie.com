@@ -1,0 +1,151 @@
+:root {
+    --backgammon-ink: var(--ink);
+    --backgammon-muted: var(--ink-soft);
+    --backgammon-line: var(--line);
+    --backgammon-accent: var(--accent);
+    --backgammon-focus: var(--accent-warm);
+    --backgammon-panel: var(--panel-solid);
+    --backgammon-error: #ff77dc;
+    --backgammon-success: #5ee6a0;
+    --backgammon-white: #f5ead8;
+    --backgammon-black: #20242d;
+}
+
+.backgammon-page-shell { gap: clamp(0.75rem, 2vw, 1.25rem); }
+.backgammon-page,
+.backgammon-stack { display: grid; gap: clamp(0.8rem, 2vw, 1rem); min-width: 0; }
+.backgammon-page { box-sizing: border-box; width: 100%; max-width: 80rem; margin-inline: auto; overflow-x: clip; }
+
+.backgammon-hero,
+.backgammon-panel {
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--glass-tint);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    box-shadow: inset 0 0 0 1px var(--glass-border);
+    color: var(--backgammon-ink);
+}
+
+.backgammon-hero { display: grid; gap: 0.3rem; padding: clamp(0.9rem, 3vw, 1.35rem); }
+.backgammon-hero h1,
+.backgammon-hero p,
+.backgammon-heading h2,
+.backgammon-heading p,
+.backgammon-panel p,
+.backgammon-game-card h3,
+.backgammon-game-card p { margin-block: 0; }
+.backgammon-hero h1 { max-width: 28ch; font-size: clamp(1.7rem, 1.4rem + 1.2vw, 2.5rem); line-height: 1.1; }
+.backgammon-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 0.85fr); gap: clamp(1rem, 3vw, 1.5rem); align-items: start; min-width: 0; }
+.backgammon-panel { display: grid; align-content: start; gap: 0.9rem; padding: clamp(0.9rem, 2.5vw, 1.3rem); }
+.backgammon-heading { display: grid; gap: 0.2rem; min-width: 0; }
+.backgammon-heading h2,
+.backgammon-game-card h3,
+.backgammon-current-name { overflow-wrap: anywhere; }
+
+.backgammon-form,
+.backgammon-link-box { display: grid; gap: 0.75rem; min-width: 0; }
+.backgammon-create-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.backgammon-field { display: grid; gap: 0.35rem; min-width: 0; color: var(--backgammon-muted); font-size: 0.92rem; font-weight: 750; }
+.backgammon-field input,
+.backgammon-field select,
+.backgammon-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid var(--backgammon-line);
+    border-radius: 8px;
+    background: rgba(8, 14, 27, 0.75);
+    color: var(--backgammon-ink);
+    padding: 0.65rem 0.75rem;
+    font: inherit;
+}
+#backgammon-created-invite,
+#backgammon-rejoin-url { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: 0.8rem; }
+#backgammon-created-invite { min-height: 5.5rem; resize: vertical; overflow-wrap: anywhere; word-break: break-all; }
+.backgammon-button-row,
+.backgammon-status-row { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; min-width: 0; }
+.backgammon-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--backgammon-line);
+    border-radius: 8px;
+    background: var(--backgammon-panel);
+    color: var(--backgammon-accent);
+    cursor: pointer;
+    padding: 0.65rem 0.95rem;
+    font: inherit;
+    font-weight: 800;
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    transition: border-color 160ms ease, transform 160ms ease;
+}
+.backgammon-button:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.backgammon-button-primary { border-color: var(--backgammon-accent); background: var(--backgammon-accent); color: var(--paper); }
+.backgammon-button-primary:hover,
+.backgammon-button-primary:focus-visible { color: var(--paper); }
+.backgammon-button:disabled { cursor: not-allowed; opacity: 0.52; transform: none; }
+.backgammon-button:focus-visible,
+.backgammon-field input:focus-visible,
+.backgammon-field select:focus-visible,
+.backgammon-field textarea:focus-visible { outline: 3px solid var(--backgammon-focus); outline-offset: 3px; }
+.backgammon-link-box[hidden],
+.backgammon-alert[hidden],
+.backgammon-panel[hidden],
+.backgammon-button[hidden] { display: none; }
+
+.backgammon-message,
+.backgammon-alert,
+.backgammon-state { margin: 0; color: var(--backgammon-muted); font-weight: 750; overflow-wrap: anywhere; word-break: break-word; }
+.backgammon-message { min-height: 1.4em; }
+.backgammon-alert { padding: 0.8rem; border: 1px solid var(--backgammon-error); border-radius: 8px; background: rgba(40, 6, 30, 0.6); color: var(--backgammon-error); }
+.backgammon-message[data-tone="error"],
+.backgammon-alert[data-tone="error"],
+.backgammon-state[data-tone="error"] { color: var(--backgammon-error); }
+.backgammon-message[data-tone="success"],
+.backgammon-alert[data-tone="success"] { color: var(--backgammon-success); }
+.backgammon-message[data-tone="neutral"],
+.backgammon-alert[data-tone="neutral"] { color: var(--backgammon-ink); }
+
+.backgammon-games,
+.backgammon-game-grid { display: grid; gap: 0.75rem; min-width: 0; }
+.backgammon-game-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.backgammon-game-card,
+.backgammon-state { min-width: 0; border: 1px solid var(--backgammon-line); border-radius: 8px; background: rgba(8, 14, 27, 0.48); padding: 0.85rem; }
+.backgammon-game-card { display: grid; gap: 0.6rem; align-content: start; }
+.backgammon-game-card[data-your-turn="true"] { border-color: var(--backgammon-focus); box-shadow: 0 0 0 1px rgba(249, 248, 113, 0.22); }
+.backgammon-status { width: fit-content; max-width: 100%; color: var(--backgammon-accent); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; overflow-wrap: anywhere; }
+.backgammon-game-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 0.7rem; margin: 0; }
+.backgammon-game-meta dt { color: var(--backgammon-muted); font-weight: 800; }
+.backgammon-game-meta dd { min-width: 0; margin: 0; color: var(--backgammon-ink); font-weight: 750; overflow-wrap: anywhere; }
+.backgammon-color { display: inline-flex; align-items: center; gap: 0.4rem; }
+.backgammon-color::before { content: ""; width: 0.8rem; height: 0.8rem; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 50%; background: var(--backgammon-white); }
+.backgammon-color[data-color="black"]::before { background: var(--backgammon-black); }
+.backgammon-rules ul { display: grid; gap: 0.55rem; margin: 0; padding-left: 1.25rem; color: var(--backgammon-muted); }
+.backgammon-rules li { padding-left: 0.15rem; }
+.backgammon-text-link { color: var(--backgammon-accent); }
+
+@media (max-width: 900px) {
+    .backgammon-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+    .backgammon-create-form { grid-template-columns: minmax(0, 1fr); }
+    .backgammon-button,
+    .backgammon-form .backgammon-button,
+    .backgammon-button-row .backgammon-button { width: 100%; }
+    .backgammon-panel { padding: 0.9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .backgammon-button { transition: none; }
+    .backgammon-button:hover { transform: none; }
+}

@@ -1,0 +1,75 @@
+.backgammon-board-wrap { width: 100%; min-width: 0; max-width: 80rem; margin-inline: auto; overflow: hidden; }
+.backgammon-board { box-sizing: border-box; display: grid; width: 100%; max-width: 80rem; min-width: 0; border: 1px solid var(--backgammon-line); border-radius: 8px; background: #5e3424; overflow: hidden; }
+.backgammon-board-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(1.35rem, .62fr) repeat(6, minmax(0, 1fr)) minmax(1.7rem, .8fr); min-width: 0; min-height: clamp(9rem, 25vw, 18rem); }
+.backgammon-board-row + .backgammon-board-row { border-top: 3px solid rgba(22, 10, 8, .8); }
+.backgammon-board-target { position: relative; box-sizing: border-box; display: grid; min-width: 0; height: 100%; min-height: 100%; border: 0; border-radius: 0; background: transparent; color: #fff8e8; padding: 0; font: inherit; cursor: default; isolation: isolate; overflow: hidden; }
+.backgammon-board-target:focus-visible { outline: 3px solid var(--backgammon-focus); outline-offset: -3px; z-index: 8; }
+.backgammon-point::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #d98b4d; clip-path: polygon(0 0, 100% 0, 50% 84%); }
+.backgammon-point[data-row="bottom"]::before { clip-path: polygon(50% 16%, 100% 100%, 0 100%); }
+.backgammon-point[data-tone="0"]::before { background: #672f42; }
+.backgammon-point.is-movable,
+.backgammon-bar.is-movable { cursor: pointer; box-shadow: inset 0 0 0 3px rgba(94, 230, 160, .9); }
+.backgammon-board-target.is-target { cursor: pointer; box-shadow: inset 0 0 0 4px var(--backgammon-focus); }
+.backgammon-board-target.is-target::after { content: ""; position: absolute; z-index: 7; left: 50%; top: 50%; width: clamp(.45rem, 1.4vw, .75rem); aspect-ratio: 1; translate: -50% -50%; border: 2px solid #111; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .45); pointer-events: none; }
+.backgammon-board-target.is-selected { box-shadow: inset 0 0 0 4px var(--backgammon-accent); outline: 2px dashed #fff; outline-offset: -8px; }
+.backgammon-point-number { position: absolute; z-index: 4; left: 50%; translate: -50% 0; color: #fff; font-size: clamp(.52rem, 1.25vw, .82rem); font-weight: 950; line-height: 1; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.backgammon-board-target[data-row="top"] > .backgammon-point-number { bottom: .2rem; }
+.backgammon-board-target[data-row="bottom"] > .backgammon-point-number { top: .2rem; }
+.backgammon-bar,
+.backgammon-off { border-inline: 1px solid rgba(255, 255, 255, .17); background: rgba(20, 10, 12, .72); }
+.backgammon-off { background: rgba(8, 14, 27, .7); }
+.backgammon-bar > .backgammon-point-number,
+.backgammon-off > .backgammon-point-number { font-size: clamp(.42rem, 1vw, .7rem); writing-mode: vertical-rl; }
+.backgammon-checker-stack { position: absolute; z-index: 3; inset: .2rem 8%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 0; pointer-events: none; }
+.backgammon-checker-stack[data-row="bottom"] { justify-content: flex-end; }
+.backgammon-checker { box-sizing: border-box; flex: 0 0 auto; width: min(92%, 2rem); aspect-ratio: 1; margin-bottom: max(-.18rem, -1.1vw); border: 1px solid rgba(255, 255, 255, .55); border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fffdf4, var(--backgammon-white) 52%, #b9aa91); box-shadow: 0 2px 4px rgba(0, 0, 0, .45); }
+.backgammon-checker[data-color="black"] { border-color: rgba(255, 255, 255, .34); background: radial-gradient(circle at 35% 28%, #68707d, var(--backgammon-black) 54%, #090b10); }
+.backgammon-checker-stack[data-row="bottom"] .backgammon-checker { margin-top: max(-.18rem, -1.1vw); margin-bottom: 0; }
+.backgammon-checker-count { position: absolute; z-index: 5; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; min-width: 1.35rem; min-height: 1.35rem; border: 2px solid #fff; border-radius: 50%; background: rgba(8, 14, 27, .92); color: #fff; font-size: clamp(.62rem, 1.4vw, .85rem); font-weight: 950; line-height: 1; }
+
+.backgammon-dice-tray { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem .85rem; align-items: center; min-width: 0; border: 1px solid var(--backgammon-line); border-radius: 8px; background: rgba(8, 14, 27, .58); padding: .75rem; }
+.backgammon-dice-tray h3 { grid-column: 1 / -1; margin: 0; font-size: 1rem; }
+.backgammon-dice-row { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 46px; align-items: center; }
+.backgammon-dice-text { min-width: 0; margin: 0; color: var(--backgammon-muted); font-weight: 800; overflow-wrap: anywhere; }
+.backgammon-die { position: relative; box-sizing: border-box; width: 46px; height: 46px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 6px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 9px; background: linear-gradient(145deg, #fffaf0, #d9c8aa); color: #151922; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22), 0 6px 14px -8px rgba(0, 0, 0, .9); }
+.backgammon-die i { width: 8px; height: 8px; place-self: center; border-radius: 50%; background: currentColor; opacity: 0; }
+.backgammon-die[data-value="1"] i:nth-child(5),
+.backgammon-die[data-value="2"] i:nth-child(3),
+.backgammon-die[data-value="2"] i:nth-child(7),
+.backgammon-die[data-value="3"] i:nth-child(3),
+.backgammon-die[data-value="3"] i:nth-child(5),
+.backgammon-die[data-value="3"] i:nth-child(7),
+.backgammon-die[data-value="4"] i:nth-child(1),
+.backgammon-die[data-value="4"] i:nth-child(3),
+.backgammon-die[data-value="4"] i:nth-child(7),
+.backgammon-die[data-value="4"] i:nth-child(9),
+.backgammon-die[data-value="5"] i:nth-child(1),
+.backgammon-die[data-value="5"] i:nth-child(3),
+.backgammon-die[data-value="5"] i:nth-child(5),
+.backgammon-die[data-value="5"] i:nth-child(7),
+.backgammon-die[data-value="5"] i:nth-child(9),
+.backgammon-die[data-value="6"] i:nth-child(1),
+.backgammon-die[data-value="6"] i:nth-child(3),
+.backgammon-die[data-value="6"] i:nth-child(4),
+.backgammon-die[data-value="6"] i:nth-child(6),
+.backgammon-die[data-value="6"] i:nth-child(7),
+.backgammon-die[data-value="6"] i:nth-child(9) { opacity: 1; }
+.backgammon-die.is-used { opacity: .35; filter: grayscale(.65); }
+.backgammon-die.is-rolling { animation: backgammon-die-tumble 420ms ease-in-out infinite; }
+.backgammon-die:nth-child(2).is-rolling { animation-delay: -140ms; }
+@keyframes backgammon-die-tumble {
+    0% { transform: translateY(0) rotate(0deg); }
+    25% { transform: translateY(-8px) rotate(90deg); }
+    50% { transform: translateY(0) rotate(180deg); }
+    75% { transform: translateY(-5px) rotate(270deg); }
+    100% { transform: translateY(0) rotate(360deg); }
+}
+
+@media (max-width: 560px) {
+    .backgammon-board-row { min-height: clamp(8rem, 42vw, 10rem); grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(1rem, .55fr) repeat(6, minmax(0, 1fr)) minmax(1.25rem, .72fr); }
+    .backgammon-checker-stack { inset-inline: 4%; }
+    .backgammon-dice-tray { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .backgammon-die.is-rolling { animation: none; }
+}

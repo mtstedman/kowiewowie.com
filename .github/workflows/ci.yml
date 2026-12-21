@@ -54,6 +54,9 @@ jobs:
           php tests/clue-mansion.php
           php tests/clue-rules.php
           php tests/clue-multiplayer.php
+          php tests/backgammon-rules.php
+          php tests/backgammon-schema.php
+          php tests/backgammon-multiplayer.php
 
       - name: Run chess browser regressions
         run: |
@@ -69,6 +72,8 @@ jobs:
           node tests/guess-who-game.test.mjs
           node tests/clue-lobby.test.mjs
           node tests/clue-game.test.mjs
+          node tests/backgammon-lobby.test.mjs
+          node tests/backgammon-game.test.mjs
 
       - name: Run public UX accessibility regressions
         run: |
