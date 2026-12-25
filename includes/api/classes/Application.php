@@ -18,6 +18,7 @@ use Wowie\Api\Clue\ClueRepository;
 use Wowie\Api\Clue\Mansion;
 use Wowie\Api\GuessWho\GuessWhoRepository;
 use Wowie\Api\Hearthmere\HearthmereRepository;
+use Wowie\Api\Mahjong\MahjongRepository;
 use Wowie\Api\Blokus\BlokusRepository;
 use Wowie\Api\Collectibles\CollectibleCollectionRepository;
 use Wowie\Api\Collectibles\CollectiblesRepository;
@@ -45,6 +46,7 @@ final class Application
     private readonly ScryfallClient $scryfall;
     private readonly ChessRepository $chess;
     private readonly BackgammonRepository $backgammon;
+    private readonly MahjongRepository $mahjong;
     private readonly CheckersRepository $checkers;
     private readonly ClueRepository $clue;
     private readonly HearthmereRepository $hearthmere;
@@ -79,6 +81,7 @@ final class Application
         $this->scryfall = new ScryfallClient();
         $this->chess = new ChessRepository($pdo, new ChessEngine());
         $this->backgammon = new BackgammonRepository($pdo);
+        $this->mahjong = new MahjongRepository($pdo);
         $this->checkers = new CheckersRepository($pdo);
         $this->clue = new ClueRepository($pdo);
         $this->hearthmere = new HearthmereRepository($pdo);
@@ -149,7 +152,7 @@ final class Application
                     'refresh' => '/v1/auth/refresh',
                     'oauth' => ['/v1/auth/oauth/google/start', '/v1/auth/oauth/github/start'],
                 ],
-                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/backgammon/games', '/v1/blokus/games', '/v1/checkers/games', '/v1/clue/games', '/v1/hearthmere/games', '/v1/guess-who/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
+                'resources' => ['/v1/recipes', '/v1/magic/decks', '/v1/magic/guides', '/v1/games', '/v1/music', '/v1/videos', '/v1/books', '/v1/collectibles', '/v1/collectibles/collection', '/v1/backgammon/games', '/v1/mahjong/games', '/v1/blokus/games', '/v1/checkers/games', '/v1/clue/games', '/v1/hearthmere/games', '/v1/guess-who/games', '/v1/trivia/rooms', '/v1/risk/games', '/v1/poe2/tree', '/v1/poe2/builds'],
             ]);
         }
 
@@ -300,6 +303,11 @@ final class Application
         $backgammonResponse = $this->dispatchBackgammon($request);
         if ($backgammonResponse !== null) {
             return $backgammonResponse;
+        }
+
+        $mahjongResponse = $this->dispatchMahjong($request);
+        if ($mahjongResponse !== null) {
+            return $mahjongResponse;
         }
 
         $checkersResponse = $this->dispatchCheckers($request);
@@ -1321,6 +1329,139 @@ final class Application
             }
             return $this->withChessIdentity(Response::json([
                 'data' => $this->hearthmere->createLink($publicId, $body, $identity),
+            ], 201), $identity);
+        }
+
+        return null;
+    }
+
+    private function dispatchMahjong(Request $request): ?Response
+    {
+        if ($request->path === '/v1/mahjong/games') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                $limit = isset($request->query['limit']) ? (int) $request->query['limit'] : 100;
+                $offset = isset($request->query['offset']) ? (int) $request->query['offset'] : 0;
+                $games = $this->mahjong->listGamesForIdentity($identity, $limit, $offset);
+                return $this->withChessIdentity(Response::json([
+                    'data' => $games,
+                    'meta' => [
+                        'limit' => max(1, min(100, $limit)),
+                        'offset' => max(0, $offset),
+                        'count' => count($games),
+                    ],
+                ]), $identity);
+            }
+            if ($request->method === 'POST') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->mahjong->createGame($request->json(), $identity),
+                ], 201), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Mahjong games.');
+        }
+
+        if ($request->path === '/v1/mahjong/profile') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method === 'GET') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            if ($request->method === 'PATCH') {
+                $body = $request->json();
+                $displayName = $body['display_name'] ?? null;
+                if (!is_string($displayName)) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $displayName = trim($displayName);
+                if ($displayName === '' || mb_strlen($displayName) > 40) {
+                    throw new ApiException(422, 'validation_failed', 'display_name must contain between 1 and 40 characters.');
+                }
+                $identity['guest_profile'] = $this->chessGuests->updateDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    $displayName,
+                );
+                $this->mahjong->updateGuestProfileSeatDisplayName(
+                    (string) $identity['guest_profile']['id'],
+                    (string) $identity['guest_profile']['display_name'],
+                );
+                return $this->withChessIdentity(Response::json([
+                    'data' => $identity['guest_profile'],
+                ]), $identity);
+            }
+            throw new ApiException(405, 'method_not_allowed', 'That method is not supported for the Mahjong profile.');
+        }
+
+        if ($request->path === '/v1/mahjong/links/claim') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Mahjong invitation claims.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->mahjong->claimLink($token, $identity),
+            ]), $identity);
+        }
+
+        if ($request->path === '/v1/mahjong/rejoin') {
+            $identity = $this->resolveChessIdentity($request);
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', 'That method is not supported for Mahjong rejoins.');
+            }
+            $body = $request->json();
+            $token = $body['token'] ?? null;
+            if (!is_string($token) || trim($token) === '') {
+                throw new ApiException(422, 'validation_failed', 'token must be a non-empty string.');
+            }
+            $gameId = $body['game_id'] ?? null;
+            if ($gameId !== null
+                && (!is_string($gameId)
+                    || preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $gameId) !== 1)) {
+                throw new ApiException(422, 'validation_failed', 'game_id must be a Mahjong game id.');
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->mahjong->rejoinSeat($token, $identity, $gameId),
+            ]), $identity);
+        }
+
+        if (preg_match('#^/v1/mahjong/games/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:/(actions|links))?$#i', $request->path, $matches)) {
+            $identity = $this->resolveChessIdentity($request);
+            $publicId = $matches[1];
+            $resource = $matches[2] ?? '';
+            if ($resource === '') {
+                if ($request->method !== 'GET') {
+                    throw new ApiException(405, 'method_not_allowed', 'That method is not supported for this Mahjong game.');
+                }
+                $sinceVersion = null;
+                if (isset($request->query['since_version'])) {
+                    $sinceVersion = filter_var($request->query['since_version'], FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 0],
+                    ]);
+                    if ($sinceVersion === false) {
+                        throw new ApiException(422, 'validation_failed', 'since_version must be a nonnegative integer.');
+                    }
+                }
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->mahjong->findGame($publicId, $identity, $sinceVersion),
+                ]), $identity);
+            }
+
+            if ($request->method !== 'POST') {
+                throw new ApiException(405, 'method_not_allowed', $resource === 'actions'
+                    ? 'That method is not supported for Mahjong actions.'
+                    : 'That method is not supported for Mahjong invitation links.');
+            }
+            if ($resource === 'actions') {
+                return $this->withChessIdentity(Response::json([
+                    'data' => $this->mahjong->submitAction($publicId, $request->json(), $identity),
+                ]), $identity);
+            }
+            return $this->withChessIdentity(Response::json([
+                'data' => $this->mahjong->createLink($publicId, $identity),
             ], 201), $identity);
         }
 

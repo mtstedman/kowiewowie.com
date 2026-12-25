@@ -122,6 +122,13 @@ $metaDescription = 'Playable games, game-night tools, planners, and fetched stra
                                 <p>Invite an opponent, race your checkers home, and block their path around the board.</p>
                                 <a class="text-link" href="/backgammon/" aria-label="Play Backgammon">Play Backgammon <span aria-hidden="true">-&gt;</span></a>
                             </article>
+
+                            <article class="game-box">
+                                <span class="game-box-label">Four-player live table</span>
+                                <h4>Mahjong</h4>
+                                <p>Invite three players to a live table, draw and discard tiles, and build a winning hand.</p>
+                                <a class="text-link" href="/mahjong/" aria-label="Play Mahjong">Play Mahjong <span aria-hidden="true">-&gt;</span></a>
+                            </article>
                         </div>
                     </section>
 

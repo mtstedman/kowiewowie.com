@@ -324,6 +324,15 @@
           "sha256": "91aa79d39ec49144076710b052d3c2e9d0215ef1ba3459b9eedbed23892fc77f"
         }
       ]
+    },
+    {
+      "version": 37,
+      "updates": [
+        {
+          "file": "updates/037_mahjong_games.sql",
+          "sha256": "7537e4cad36826f3e556473a0e667ab34ce891755e8af9c8ce85853311c76984"
+        }
+      ]
     }
   ]
 }

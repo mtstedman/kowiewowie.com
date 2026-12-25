@@ -52,7 +52,7 @@ if ($actualHash !== $expectedHash) {
 checkHearthmereSchema($actualHash, $update['sha256'] ?? null, 'Hearthmere chain checksum');
 
 $currentVersion = $tail['version'] ?? null;
-checkHearthmereSchema($expectedVersion, $currentVersion, 'Hearthmere migration is the chain tail');
+checkHearthmereSchema(true, is_int($currentVersion) && $currentVersion >= $expectedVersion, 'chain includes Hearthmere version or later');
 checkHearthmereSchema((string) $currentVersion, trim((string) file_get_contents($postgres . '/VERSION')), 'VERSION pin matches chain tail');
 try {
     checkHearthmereSchema($currentVersion, SchemaVersionMinter::validateDefinition($postgres)['targetVersion'], 'validated target version');

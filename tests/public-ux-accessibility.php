@@ -24,6 +24,8 @@ $publicPages = [
     'htdocs/hearthmere/game.php' => ['requestUri' => '/hearthmere/game.php?game=00000000-0000-4000-8000-000000000000', 'currentSection' => 'games'],
     'htdocs/backgammon/index.php' => ['requestUri' => '/backgammon/', 'currentSection' => 'games'],
     'htdocs/backgammon/game.php' => ['requestUri' => '/backgammon/game.php?id=00000000-0000-4000-8000-000000000000', 'currentSection' => 'games'],
+    'htdocs/mahjong/index.php' => ['requestUri' => '/mahjong/', 'currentSection' => 'games'],
+    'htdocs/mahjong/game.php' => ['requestUri' => '/mahjong/game.php?id=00000000-0000-4000-8000-000000000000', 'currentSection' => 'games'],
     'htdocs/crabs/index.php' => ['requestUri' => '/crabs/', 'currentSection' => 'crabs'],
     'htdocs/trivia/index.php' => ['requestUri' => '/trivia/', 'currentSection' => 'games'],
     'htdocs/trivia/game.php' => ['requestUri' => '/trivia/game.php', 'currentSection' => 'games'],
@@ -203,6 +205,7 @@ $curatedDestinations = [
     '/clue/' => 'Clue',
     '/hearthmere/' => 'Hearthmere',
     '/backgammon/' => 'Backgammon',
+    '/mahjong/' => 'Mahjong',
     '/palworld/' => 'Palworld',
     '/path-of-exile-2/' => 'Path of Exile 2',
     '/decks/' => 'Decks',
@@ -213,7 +216,7 @@ foreach ($curatedDestinations as $href => $label) {
         'Games curated room must include exactly one ' . $label . ' destination.'
     );
 }
-public_ux_assert(substr_count($curatedHtml, '<article class="game-box') === 14, 'Games curated room must present all 14 destinations as game boxes.');
+public_ux_assert(substr_count($curatedHtml, '<article class="game-box') === 15, 'Games curated room must present all 15 destinations as game boxes.');
 public_ux_assert(is_file($root . '/htdocs/blokus/index.php'), 'Blokus shelf link must target the implemented lobby route.');
 public_ux_assert(is_file($root . '/htdocs/guess-who/index.php'), 'Guess Who shelf link must target the implemented lobby route.');
 public_ux_assert(is_file($root . '/htdocs/clue/index.php'), 'Clue shelf link must target the implemented lobby route.');
@@ -227,6 +230,11 @@ public_ux_assert(
     'Games shelf must include a Backgammon card linking to the implemented lobby.'
 );
 public_ux_assert(is_file($root . '/htdocs/backgammon/index.php'), 'Backgammon shelf link must target the implemented lobby route.');
+public_ux_assert(
+    (bool) preg_match('/<article class="game-box">(?:(?!<\/article>).)*<span class="game-box-label">Four-player live table<\/span>(?:(?!<\/article>).)*<h4>Mahjong<\/h4>(?:(?!<\/article>).)*<a class="text-link" href="\/mahjong\/" aria-label="Play Mahjong">/s', $curatedHtml),
+    'Games shelf must include a Mahjong card linking to the implemented lobby.'
+);
+public_ux_assert(is_file($root . '/htdocs/mahjong/index.php'), 'Mahjong shelf link must target the implemented lobby route.');
 
 public_ux_assert(
     strpos($gamesHtml, '<h2 id="games-notes-title">Fetched game guides.</h2>') !== false

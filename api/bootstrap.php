@@ -21,6 +21,7 @@ spl_autoload_register(static function (string $class): void {
         'Wowie\\Api\\Clue\\' => __DIR__ . '/../includes/clue/classes/',
         'Wowie\\Api\\Backgammon\\' => __DIR__ . '/../includes/backgammon/classes/',
         'Wowie\\Api\\Hearthmere\\' => __DIR__ . '/../includes/hearthmere/classes/',
+        'Wowie\\Api\\Mahjong\\' => __DIR__ . '/../includes/mahjong/classes/',
         'Wowie\\Api\\' => __DIR__ . '/../includes/api/classes/',
     ];
 
