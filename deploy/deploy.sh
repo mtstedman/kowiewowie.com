@@ -117,6 +117,17 @@ if ! sudo -n test -r "$API_ENV_FILE"; then
     exit 1
 fi
 
+# The arcade is served directly by nginx. Only migrate the exact pre-gate
+# site configuration, leaving unrelated local configuration changes intact.
+site=/etc/nginx/sites-available/wowiekowie.com.conf
+new_site="$release_dir/deploy/nginx/wowiekowie.com.conf"
+old_site="$release_dir/maintenance/snes-site-originals/20261226185316641/deploy/nginx/wowiekowie.com.conf.snapshot"
+if [[ ! "$site" -ef /etc/nginx/sites-enabled/wowiekowie.com.conf ]] ||
+    ! { cmp -s "$new_site" "$site" || cmp -s "$old_site" "$site"; }; then
+    printf 'Review the installed wowiekowie.com nginx configuration before enabling the arcade gate.\n' >&2
+    exit 1
+fi
+
 sudo -n install -d -o root -g www-data -m 0755 \
     "$WEB_ROOT/htdocs" "$WEB_ROOT/api" "$WEB_ROOT/includes" "$WEB_ROOT/database" "$WEB_ROOT/docs"
 
@@ -154,6 +165,29 @@ sudo -n rsync --archive --delete --delay-updates \
 sudo -n rsync --archive --delete --delay-updates \
     --chown=root:www-data --chmod=D755,F644 \
     "$release_dir/api/" "$WEB_ROOT/api/"
+
+# Install once, after PHP can handle the internal auth request. No other
+# virtual host is replaced. Restore the old file if nginx rejects the change.
+if ! cmp -s "$new_site" "$site"; then
+    cmp -s "$old_site" "$site" || exit 1
+    sudo -n install -o root -g root -m 0644 "$new_site" "$site"
+    if ! sudo -n nginx -t || ! sudo -n systemctl reload nginx; then
+        sudo -n install -o root -g root -m 0644 "$old_site" "$site"
+        exit 1
+    fi
+fi
+
+# New nginx workers can take a moment to start accepting connections.
+for _ in {1..10}; do
+    status="$(curl --noproxy '*' --silent --show-error --output /dev/null --write-out '%{http_code}' \
+        --resolve wowiekowie.com:443:127.0.0.1 https://wowiekowie.com/games/arcade/ui.mjs)"
+    if [[ "$status" == 403 ]]; then break; fi
+    sleep 1
+done
+if [[ "$status" != 403 ]]; then
+    printf 'Arcade access check failed. Expected HTTP 403 for anonymous module access, received %s.\n' "$status" >&2
+    exit 1
+fi
 
 curl --noproxy '*' --fail --silent --show-error \
     --resolve wowiekowie.com:443:127.0.0.1 \

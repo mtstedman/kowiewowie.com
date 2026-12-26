@@ -6,6 +6,7 @@ namespace Wowie\Api;
 
 use PDO;
 use Throwable;
+use Wowie\Api\Auth\ArcadeAccess;
 use Wowie\Api\Auth\AuthService;
 use Wowie\Api\Backgammon\BackgammonRepository;
 use Wowie\Api\Auth\JwtService;
@@ -62,7 +63,7 @@ final class Application
     private readonly WeddingRegistryRepository $weddingRegistry;
     /** @var array<string, string> */
     private array $chessIdentityResponseHeaders = [];
-    /** @var array<string, string> Headers that must survive an auth error response, such as an expired refresh cookie. */
+    /** @var array<string, string|list<string>> Headers that must survive an auth error response, such as an expired refresh cookie. */
     private array $authResponseHeaders = [];
 
     private const AUTH_MODE_HEADER = 'x-wowie-auth-mode';
@@ -2407,7 +2408,7 @@ final class Application
                 // reused token or inactive account) clear the browser cookie. Transient
                 // server failures leave it untouched and surface as errors.
                 if ($error->status === 401 || $error->status === 403) {
-                    $this->authResponseHeaders = ['Set-Cookie' => $this->expiredRefreshCookie()];
+                    $this->authResponseHeaders = ['Set-Cookie' => [$this->expiredRefreshCookie(), ArcadeAccess::expire()]];
                 }
                 throw $error;
             }
@@ -2419,7 +2420,7 @@ final class Application
         $this->auth->logout($this->refreshCookie($request));
 
         return Response::empty(204, [
-            'Set-Cookie' => $this->expiredRefreshCookie(),
+            'Set-Cookie' => [$this->expiredRefreshCookie(), ArcadeAccess::expire()],
             'Cache-Control' => 'no-store',
         ]);
     }
@@ -2445,7 +2446,10 @@ final class Application
         $payload['user'] = $this->browserSessionUser($payload['user'] ?? null);
 
         return Response::json($payload, $status, [
-            'Set-Cookie' => $this->refreshCookieHeader($refreshToken, $lifetime),
+            'Set-Cookie' => [
+                $this->refreshCookieHeader($refreshToken, $lifetime),
+                ArcadeAccess::issue($this->pdo, $this->config, $refreshToken, $lifetime),
+            ],
         ]);
     }
 

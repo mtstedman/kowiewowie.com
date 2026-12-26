@@ -40,7 +40,7 @@ $metaDescription = 'Playable games, game-night tools, planners, and fetched stra
                             <article class="game-box game-box--arcade">
                                 <span class="game-box-label">Game arcade</span>
                                 <h4>A small shelf of adventures</h4>
-                                <p>Pick a game, settle in, and make an evening of it.</p>
+                                <p>Sign in with your wowiekowie.com account to play in the arcade.</p>
                                 <a class="text-link" href="/games/arcade/" aria-label="Open the game arcade">Open the arcade <span aria-hidden="true">-&gt;</span></a>
                             </article>
                         </div>

@@ -8,7 +8,7 @@ final class Response
 {
     /**
      * @param array<string, mixed>|list<mixed>|null $payload
-     * @param array<string, string> $headers
+     * @param array<string, string|list<string>> $headers
      */
     public function __construct(
         public readonly int $status,
@@ -38,7 +38,9 @@ final class Response
         http_response_code($this->status);
         $cacheControl = false;
         foreach ($this->headers as $name => $value) {
-            header("{$name}: {$value}");
+            foreach ((array) $value as $line) {
+                header("{$name}: {$line}", strcasecmp($name, 'Set-Cookie') !== 0);
+            }
             $cacheControl = $cacheControl || strcasecmp($name, 'Cache-Control') === 0;
         }
 

@@ -130,3 +130,28 @@ Chromium browser locally before merging arcade changes.
 A failed check stops the commit before automatic deployment. For a change to a
 pinned module, follow the package refresh and additive history steps in the
 repository README. Stage the generated files with the code and rerun the check.
+
+## Arcade sign-in
+
+The site requires an active wowiekowie.com browser session for all arcade pages
+and files under /games/. The overview, index.php and game.php stay public.
+Nginx uses an internal FastCGI authorization subrequest before serving the
+static files. Serving htdocs directly through a development file server skips
+this check. Keep the local arcade preview server private.
+
+Cookie-mode registration, login and refresh issue a separate HttpOnly, Secure
+cookie scoped to /games/. Its signed identifier refers to the current refresh
+row. PHP checks the account status and session expiry and revocation on every
+request. The original refresh cookie remains scoped to /api/v1/auth.
+The signaling protocol keeps its separate invitation credentials.
+
+Deployment accepts the previous unmodified Nginx site file or the new one.
+After PHP is installed, the first deployment installs the new site file,
+checks the configuration, reloads Nginx and verifies anonymous module access
+returns HTTP 403. Local configuration differences require review before rollout.
+
+Run "bash tests/arcade-access.sh" as an unprivileged user on a development
+machine with the site dependencies, Playwright Chromium, the local cartridge
+store, PostgreSQL server tools, PHP 8.5 FPM, and Debian-style Nginx configuration
+files. It starts isolated HTTPS, PHP and PostgreSQL processes and uses temporary
+accounts. It never reloads the system Nginx service.

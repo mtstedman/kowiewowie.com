@@ -1,0 +1,23 @@
+{
+  "format": "nes-engine-maintenance-history/1",
+  "reason": "Require signed-in arcade access for every package, engine and cartridge. Keep existing isolation and script policies.",
+  "previous": {
+    "path": "receipts/snes-site-history-20261216204844841.json",
+    "bytes": 15419,
+    "sha256": "eceb26f8a3e3d23881e77dbc7bfe33bad74dc6caa4f5250a82b2d4023e1d2d1b"
+  },
+  "changes": {
+    "deploy/nginx/wowiekowie.com.conf": {
+      "before": {
+        "bytes": 4469,
+        "sha256": "ba963d93bfe6696b16119a99d5e9127ff65961d487d3fb9e5aae5efd2736310b"
+      },
+      "after": {
+        "bytes": 5418,
+        "sha256": "e06c2a93c6baf761e386bbc0deab28292bb8609dd60dc5e7a88337b11cfe94ea"
+      },
+      "original": "maintenance/snes-site-originals/20261226185316641/deploy/nginx/wowiekowie.com.conf.snapshot"
+    }
+  },
+  "added": {}
+}

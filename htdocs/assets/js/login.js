@@ -63,7 +63,11 @@ const initLogin = (root) => {
     const formsPanel = /** @type {HTMLElement | null} */ (root.querySelector('[data-login-forms]'));
     const loginFormTitle = /** @type {HTMLElement | null} */ (root.querySelector('[data-login-form-title]'));
     const forms = /** @type {NodeListOf<HTMLFormElement>} */ (root.querySelectorAll('form[data-login-form]'));
-    const returnPath = safeReturnPath(new URLSearchParams(window.location.search).get('return_to'));
+    let returnPath = safeReturnPath(new URLSearchParams(window.location.search).get('return_to'));
+    // An invitation stays in the browser fragment through the login redirect.
+    if (returnPath?.startsWith('/games/arcade/') && !returnPath.includes('#') && window.location.hash.startsWith('#netplay')) {
+        returnPath += window.location.hash;
+    }
     let busy = false;
 
     if (continueLink && returnPath) {
